@@ -520,7 +520,7 @@ export default function ShowMap({
     else map.once("load", apply);
   }, [heatmapCells, showHeatmap, visibleRoutes]);
 
-  // 5. Render Road-Snapped Live Waiting Commuters (Driver mode, using exact legacy 🧍 icon)
+  // 5. Render Road-Snapped Live Waiting Commuters (scattered along the road)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -532,34 +532,73 @@ export default function ShowMap({
 
     if (mode !== "driver") return;
 
+    const MAX_ICONS_PER_CLUSTER = 12;
+
     for (const cluster of waitingClusters) {
-      const [snappedLng, snappedLat] = snapPointToRoutes(
-        cluster.lng,
-        cluster.lat,
-        visibleRoutes,
-      );
+      const iconCount = Math.min(cluster.count, MAX_ICONS_PER_CLUSTER);
 
-      const el = document.createElement("div");
-      el.className = "legacy-commuter-cluster";
-      el.innerHTML =
-        cluster.count > 1
-          ? `<span>🧍</span><span class="legacy-commuter-badge">${cluster.count}</span>`
-          : `<span>🧍</span>`;
+      for (let i = 0; i < iconCount; i++) {
+        // Deterministic spread (~8m to ~32m) so icons don't jump on WebSocket refresh
+        const seed =
+          Math.sin(
+            (cluster.lat * 1000 + cluster.lng * 1000 + i * 12.9898) * 78.233,
+          ) * 43758.5453;
+        const rand1 = seed - Math.floor(seed);
+        const seed2 =
+          Math.sin(
+            (cluster.lng * 1000 - cluster.lat * 1000 + i * 4.1414) * 93.133,
+          ) * 19283.1234;
+        const rand2 = seed2 - Math.floor(seed2);
 
-      const popup = new maplibregl.Popup({
-        closeButton: false,
-        offset: 14,
-      }).setHTML(
-        `<div class="text-xs font-bold">${cluster.count} waiting ${cluster.count === 1 ? "commuter" : "commuters"}</div>
-         <div class="text-[11px] text-gray-500">Anonymized H3 area</div>`,
-      );
+        const angle = rand1 * Math.PI * 2;
+        const spreadMeters = iconCount === 1 ? 0 : 8 + rand2 * 24;
+        const dLat = (spreadMeters * Math.sin(angle)) / 111_320;
+        const dLng =
+          (spreadMeters * Math.cos(angle)) /
+          (111_320 * Math.max(0.2, Math.cos((cluster.lat * Math.PI) / 180)));
 
-      const marker = new maplibregl.Marker({ element: el, anchor: "center" })
-        .setLngLat([snappedLng, snappedLat])
-        .setPopup(popup)
-        .addTo(map);
+        // Snap the scattered point back onto the nearest road segment
+        const [snappedLng, snappedLat] = snapPointToRoutes(
+          cluster.lng + dLng,
+          cluster.lat + dLat,
+          visibleRoutes,
+        );
 
-      clusterMarkersRef.current.push(marker);
+        // Tiny ~3m sidewalk nudge so icons along straight roads don't stack identically
+        const nudgeLat = ((rand1 - 0.5) * 6) / 111_320;
+        const nudgeLng =
+          ((rand2 - 0.5) * 6) /
+          (111_320 * Math.max(0.2, Math.cos((snappedLat * Math.PI) / 180)));
+
+        const el = document.createElement("div");
+        el.className = "legacy-commuter-cluster";
+
+        // If a cluster has more than MAX_ICONS_PER_CLUSTER, show the remainder on the last icon
+        const overflow =
+          i === iconCount - 1 && cluster.count > MAX_ICONS_PER_CLUSTER
+            ? cluster.count - MAX_ICONS_PER_CLUSTER + 1
+            : 0;
+
+        el.innerHTML =
+          overflow > 0
+            ? `<span>🧍</span><span class="legacy-commuter-badge">+${overflow}</span>`
+            : `<span>🧍</span>`;
+
+        const popup = new maplibregl.Popup({
+          closeButton: false,
+          offset: 14,
+        }).setHTML(
+          `<div class="text-xs font-bold">${cluster.count} waiting ${cluster.count === 1 ? "commuter" : "commuters"} nearby</div>
+           <div class="text-[11px] text-gray-500">Anonymized roadside area</div>`,
+        );
+
+        const marker = new maplibregl.Marker({ element: el, anchor: "center" })
+          .setLngLat([snappedLng + nudgeLng, snappedLat + nudgeLat])
+          .setPopup(popup)
+          .addTo(map);
+
+        clusterMarkersRef.current.push(marker);
+      }
     }
   }, [mode, waitingClusters, visibleRoutes]);
 
