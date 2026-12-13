@@ -13,67 +13,71 @@ export default function PUVRoutes({
   liveCount,
   onToggle,
 }: PUVRoutesProps) {
-  const routeColor = route.color_hex || "#00B14F";
+  const badgeColor = route.color_hex || "#0D9488";
 
   return (
-    <label
-      className={`flex items-center justify-between gap-3 px-3.5 py-3 cursor-pointer select-none transition ${
-        isOn ? "bg-emerald-50/70" : "bg-white hover:bg-slate-50"
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isOn}
+      onClick={() => onToggle(route, !isOn)}
+      className={`group flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition cursor-pointer ${
+        isOn ? "bg-teal-50/60" : "bg-white hover:bg-slate-50/90"
       }`}
     >
-      {/* Left: Color Accent + Route Details */}
       <div className="flex items-center gap-3 min-w-0">
-        {/* Route Color Badge */}
-        <div
-          className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-slate-50 ring-1 ring-slate-200/80"
-          style={
-            isOn
-              ? {
-                  backgroundColor: `${routeColor}18`,
-                  borderColor: `${routeColor}44`,
-                }
-              : undefined
-          }
+        {/* Route Code Color Badge */}
+        <span
+          className="flex h-9 min-w-10 shrink-0 items-center justify-center rounded-xl px-2 text-xs font-extrabold tracking-tight text-white shadow-xs ring-1 ring-black/10 [text-shadow:0_1px_1px_rgba(0,0,0,0.25)]"
+          style={{ backgroundColor: badgeColor }}
         >
-          <span
-            className="h-2.5 w-2.5 rounded-full shadow-xs ring-2 ring-white"
-            style={{ backgroundColor: routeColor }}
-          />
-          <span className="mt-0.5 text-[10px] font-extrabold tracking-tight text-slate-900 leading-none">
-            {route.code}
-          </span>
-        </div>
+          {route.code}
+        </span>
 
-        {/* Route Name + Live Fleet Status */}
+        {/* Route Name & Live Count */}
         <div className="min-w-0">
-          <div className="text-sm font-bold text-slate-900 truncate leading-snug">
+          <div
+            className={`text-sm font-bold leading-tight truncate transition ${
+              isOn ? "text-[#0B1528]" : "text-slate-800"
+            }`}
+          >
             {route.name}
           </div>
+
           <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
             <span
               className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                liveCount > 0 ? "bg-[#00B14F] animate-pulse" : "bg-slate-300"
+                liveCount > 0
+                  ? isOn
+                    ? "bg-[#0D9488] animate-pulse"
+                    : "bg-teal-400"
+                  : "bg-slate-300"
               }`}
             />
             <span className="truncate">
               {liveCount > 0
-                ? `${liveCount} live ${liveCount === 1 ? "jeepney" : "jeepneys"}`
+                ? `${liveCount} active ${liveCount === 1 ? "jeepney" : "jeepneys"}`
                 : "No active jeepneys"}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Right: Emerald Toggle Switch */}
-      <div className="relative inline-flex items-center shrink-0">
-        <input
-          type="checkbox"
-          checked={isOn}
-          className="sr-only peer"
-          onChange={(e) => onToggle(route, e.target.checked)}
+      {/* Abyssal Indigo & Lagoon Aqua Toggle Switch */}
+      <span
+        aria-hidden="true"
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ${
+          isOn
+            ? "bg-gradient-to-r from-[#0B1528] to-[#0E3F4A] ring-1 ring-[#0B1528]/15"
+            : "bg-slate-200 group-hover:bg-slate-300/80"
+        }`}
+      >
+        <span
+          className={`inline-block h-5 w-5 rounded-full shadow-xs transition-transform duration-200 ${
+            isOn ? "translate-x-5 bg-[#2BE4A7]" : "translate-x-0.5 bg-white"
+          }`}
         />
-        <div className="h-6 w-11 rounded-full bg-slate-200 peer-focus-visible:ring-2 peer-focus-visible:ring-[#00B14F]/40 transition after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm after:transition-all peer-checked:bg-[#00B14F] peer-checked:after:translate-x-full" />
-      </div>
-    </label>
+      </span>
+    </button>
   );
 }

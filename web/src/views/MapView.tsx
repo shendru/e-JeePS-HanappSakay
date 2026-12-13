@@ -637,21 +637,21 @@ export default function MapView({
         />
       </div>
 
-      {/* Grab / JoyRide Style Floating Top Bar */}
+      {/* Elevated Frosted Top Telemetry Bar */}
       <header
         className={`pointer-events-none absolute top-3 left-3 right-14 z-30 flex flex-col gap-2.5 transition-all duration-300 md:top-4 md:right-16 ${
-          sideMenuOpen ? "md:left-[412px]" : "md:left-16"
+          sideMenuOpen ? "md:left-[420px]" : "md:left-[72px]"
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          {/* Route-Badge Telemetry Pill */}
-          <div className="pointer-events-auto flex items-center gap-2.5 rounded-full bg-white/95 backdrop-blur-md pl-2 pr-4 py-1.5 shadow-lg ring-1 ring-slate-900/5 max-w-full">
+          {/* Frosted Route-Badge Telemetry Pill */}
+          <div className="pointer-events-auto flex items-center gap-2.5 rounded-full bg-white/95 backdrop-blur-md shadow-lg ring-1 ring-slate-900/5 pl-2 pr-4 py-1.5 max-w-full">
             {mode === "driver" ? (
               <>
                 <span
-                  className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-2 text-xs font-extrabold tracking-tight text-white shadow-xs ring-2 ring-white [text-shadow:0_1px_1px_rgba(0,0,0,0.2)]"
+                  className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-2 text-xs font-extrabold tracking-tight text-white shadow-xs ring-1 ring-black/10 [text-shadow:0_1px_1px_rgba(0,0,0,0.25)]"
                   style={{
-                    backgroundColor: activeDriverRoute?.color_hex || "#00B14F",
+                    backgroundColor: activeDriverRoute?.color_hex || "#0B1528",
                   }}
                 >
                   {activeDriverRoute?.code ?? "--"}
@@ -662,8 +662,8 @@ export default function MapView({
                     <span
                       className={`h-2 w-2 shrink-0 rounded-full ${
                         isDriverOnline
-                          ? "bg-[#00B14F] animate-pulse"
-                          : "bg-slate-400"
+                          ? "bg-[#0D9488] ring-4 ring-teal-100 animate-pulse"
+                          : "bg-slate-300"
                       }`}
                     />
                     <span
@@ -685,20 +685,18 @@ export default function MapView({
             ) : (
               <>
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full shadow-xs ${
                     activeRouteIds.length > 0
-                      ? visibleJeepneys.length > 0
-                        ? "bg-emerald-50"
-                        : "bg-amber-50"
-                      : "bg-slate-100"
+                      ? "bg-gradient-to-br from-[#0B1528] to-[#0E3F4A] ring-1 ring-white/15"
+                      : "bg-slate-100 ring-1 ring-slate-200/80"
                   }`}
                 >
                   <span
                     className={`h-2.5 w-2.5 rounded-full ${
                       activeRouteIds.length > 0
                         ? visibleJeepneys.length > 0
-                          ? "bg-[#00B14F] animate-pulse"
-                          : "bg-amber-400"
+                          ? "bg-[#2BE4A7] animate-pulse"
+                          : "bg-white/60"
                         : "bg-slate-400"
                     }`}
                   />
@@ -723,14 +721,14 @@ export default function MapView({
             )}
           </div>
 
-          {/* Right Action Pill: Driver Stats Only */}
+          {/* Right Action Pill: Abyssal Indigo Driver Telemetry Badge */}
           {mode === "driver" && driver && (
             <div className="pointer-events-auto flex items-center gap-2 shrink-0">
-              <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3 py-2 text-xs font-bold text-slate-700 shadow-lg ring-1 ring-slate-900/5">
-                <Users className="h-3.5 w-3.5 text-[#00B14F]" />
+              <div className="hidden sm:flex items-center gap-2 rounded-full bg-gradient-to-r from-[#0B1528] to-[#0E3F4A] px-3.5 py-2 text-xs font-bold text-white shadow-lg ring-1 ring-white/15">
+                <Users className="h-3.5 w-3.5 text-[#2BE4A7]" />
                 <span>{totalWaiting}</span>
-                <span className="text-slate-300">|</span>
-                <span className="font-mono text-slate-800">
+                <span className="text-white/25">|</span>
+                <span className="font-mono text-[#2BE4A7]">
                   {driver.plate_number}
                 </span>
               </div>
@@ -738,7 +736,7 @@ export default function MapView({
           )}
         </div>
 
-        {/* Mobile-Only Quick Swipeable Route Filter Chips (Commuter Mode) */}
+        {/* Mobile-Only Swipeable Route Filter Chips (Commuter Mode) */}
         {mode === "commuter" && routes.length > 0 && (
           <div className="pointer-events-auto flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:hidden">
             {routes.map((route) => {
@@ -753,22 +751,22 @@ export default function MapView({
                   key={route.id}
                   type="button"
                   onClick={() => handleToggleRoute(route, !isOn)}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold shadow-md transition cursor-pointer ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                     isOn
-                      ? "bg-[#00B14F] text-white ring-2 ring-white"
-                      : "bg-white/95 text-slate-700 ring-1 ring-slate-900/5"
+                      ? "bg-gradient-to-r from-[#0B1528] to-[#0E3F4A] text-white shadow-md ring-1 ring-white/15"
+                      : "bg-white/95 backdrop-blur-md text-slate-800 shadow-sm ring-1 ring-slate-900/10 hover:bg-white"
                   }`}
                 >
                   <span
-                    className="h-2.5 w-2.5 rounded-full border border-white/80"
+                    className="h-2.5 w-2.5 rounded-full ring-1 ring-white/80"
                     style={{ backgroundColor: route.color_hex || "#3b82f6" }}
                   />
                   <span>{route.code}</span>
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
                       isOn
-                        ? "bg-white/20 text-white"
-                        : "bg-slate-100 text-slate-500"
+                        ? "bg-[#2BE4A7] text-[#0B1528]"
+                        : "bg-slate-100 text-slate-700"
                     }`}
                   >
                     {count}
@@ -780,11 +778,11 @@ export default function MapView({
         )}
       </header>
 
-      {/* Floating Map Action Buttons (Driver Mode) */}
+      {/* Elevated Floating Map Action Buttons (Driver Mode) */}
       <div
         className={`pointer-events-none absolute right-3 z-30 flex flex-col items-end gap-2.5 transition-all duration-200 md:right-4 ${
           isHeatmapSliderVisible
-            ? "bottom-52 md:bottom-52"
+            ? "bottom-64 md:bottom-64"
             : "bottom-28 md:bottom-6"
         }`}
       >
@@ -795,9 +793,9 @@ export default function MapView({
                 type="button"
                 onClick={handleToggleHeatmapButton}
                 title="Adjust Demand Heatmap Time"
-                className="pointer-events-auto flex h-11 items-center gap-2 rounded-full bg-orange-500 px-3.5 text-xs font-bold text-white shadow-lg ring-2 ring-white hover:bg-orange-600 transition cursor-pointer"
+                className="pointer-events-auto flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-[#0B1528] to-[#0E3F4A] hover:from-[#12223D] hover:to-[#11525E] px-4 text-xs font-bold text-white shadow-lg ring-1 ring-white/15 transition cursor-pointer"
               >
-                <Flame className="h-4 w-4" />
+                <Flame className="h-4 w-4 text-[#2BE4A7]" />
                 <span>
                   {DAY_LABELS[heatmapDay]} · {formatHourLabel(heatmapHour)}
                 </span>
@@ -808,97 +806,109 @@ export default function MapView({
               type="button"
               onClick={() => setIsDriverOnline((v) => !v)}
               title={isDriverOnline ? "Stop Driving" : "Start Driving"}
-              className={`pointer-events-auto flex h-11 items-center gap-2 rounded-full px-4 text-xs font-bold shadow-lg transition cursor-pointer ${
+              className={`pointer-events-auto flex h-11 items-center gap-2 rounded-full px-4 text-xs font-extrabold shadow-lg transition cursor-pointer ${
                 isDriverOnline
-                  ? "bg-[#00B14F] text-white ring-2 ring-white hover:bg-[#009944]"
-                  : "bg-red-500 text-white ring-2 ring-white hover:bg-red-600"
+                  ? "bg-gradient-to-r from-[#0B1528] to-[#0E3F4A] hover:from-[#12223D] hover:to-[#11525E] text-white ring-1 ring-[#2BE4A7]/45"
+                  : "bg-[#2BE4A7] hover:bg-[#22D39A] text-[#0B1528] ring-1 ring-[#0B1528]/10"
               }`}
             >
-              <Radio className="h-4 w-4" />
+              <Radio
+                className={`h-4 w-4 stroke-[2.5] ${
+                  isDriverOnline ? "text-[#2BE4A7]" : "text-[#0B1528]"
+                }`}
+              />
               <span>{isDriverOnline ? "Stop Driving" : "Start Driving"}</span>
             </button>
           </>
         )}
       </div>
 
-      {/* Floating Demand Heatmap Time-Slider Overlay */}
+      {/* AuthView-Style Layered Demand Heatmap Time-Slider Card */}
       {isHeatmapSliderVisible && (
         <section
           aria-label="Demand Heatmap Time Controls"
-          className="fixed bottom-3 left-3 right-3 z-50 rounded-2xl bg-white/95 backdrop-blur-md p-3.5 shadow-2xl ring-1 ring-slate-900/10 md:bottom-6 md:left-auto md:right-4 md:w-[360px] lg:w-[380px]"
+          className="fixed bottom-3 left-3 right-3 z-50 overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/10 md:bottom-6 md:left-auto md:right-4 md:w-[368px] lg:w-[388px]"
         >
-          <div className="flex items-center justify-between gap-2 mb-2.5">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 ring-1 ring-orange-200/80">
-                <Flame className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 leading-tight">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-extrabold text-slate-900">
-                    Demand Heatmap
-                  </span>
-                  <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold text-orange-700">
-                    {DAY_LABELS[heatmapDay]} · {formatHourLabel(heatmapHour)}
-                  </span>
-                </div>
-                <div className="text-[11px] font-medium text-slate-500 truncate">
-                  {heatmapLoading
-                    ? "Loading hotspot zones..."
-                    : `${heatmapCells.length} active ${
-                        heatmapCells.length === 1 ? "zone" : "zones"
-                      }${activeDriverRoute ? ` on ${activeDriverRoute.code}` : ""}`}
+          {/* Gradient Header Banner matching AuthView & SideMenu */}
+          <div className="relative overflow-hidden bg-gradient-to-br from-[#0B1528] via-[#102642] to-[#0E434D] px-4 pt-3.5 pb-6 text-white">
+            <div className="pointer-events-none absolute -top-10 -right-10 h-28 w-28 rounded-full bg-[#2BE4A7]/15" />
+
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 backdrop-blur-sm ring-1 ring-white/20 text-[#2BE4A7]">
+                  <Flame className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 leading-tight">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-extrabold text-white">
+                      Demand Heatmap
+                    </span>
+                    <span className="rounded-full bg-[#2BE4A7]/15 px-2 py-0.5 text-[10px] font-bold text-[#2BE4A7] ring-1 ring-[#2BE4A7]/30">
+                      {DAY_LABELS[heatmapDay]} · {formatHourLabel(heatmapHour)}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] font-medium text-teal-100/80 truncate">
+                    {heatmapLoading
+                      ? "Loading hotspot zones..."
+                      : `${heatmapCells.length} active ${
+                          heatmapCells.length === 1 ? "zone" : "zones"
+                        }${activeDriverRoute ? ` on ${activeDriverRoute.code}` : ""}`}
+                  </div>
                 </div>
               </div>
+
+              <button
+                type="button"
+                onClick={handleDoneHeatmap}
+                title="Close controls and return to current time heatmap"
+                className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-white/10 px-3 text-[11px] font-bold text-white ring-1 ring-white/15 hover:bg-[#2BE4A7] hover:text-[#0B1528] transition cursor-pointer"
+              >
+                <Check className="h-3.5 w-3.5" />
+                <span>Done</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Overlapping White Sheet */}
+          <div className="relative z-10 -mt-3 rounded-t-2xl bg-white px-4 pt-3.5 pb-4 shadow-[0_-6px_18px_rgba(0,0,0,0.08)] space-y-3">
+            <div className="grid grid-cols-7 gap-1">
+              {DAY_LABELS.map((label, dayIndex) => {
+                const active = heatmapDay === dayIndex;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setHeatmapDay(dayIndex)}
+                    className={`rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                      active
+                        ? "bg-gradient-to-br from-[#0B1528] to-[#0E3F4A] text-[#2BE4A7] shadow-xs"
+                        : "bg-slate-50 text-slate-700 ring-1 ring-slate-200/80 hover:bg-teal-50/70"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
 
-            <button
-              type="button"
-              onClick={handleDoneHeatmap}
-              title="Close controls and return to current time heatmap"
-              className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2.5 text-[11px] font-bold text-[#00B14F] ring-1 ring-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
-            >
-              <Check className="h-3.5 w-3.5" />
-              <span>Done</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-7 gap-1 mb-3">
-            {DAY_LABELS.map((label, dayIndex) => {
-              const active = heatmapDay === dayIndex;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => setHeatmapDay(dayIndex)}
-                  className={`rounded-lg py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                    active
-                      ? "bg-orange-500 text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div>
-            <input
-              type="range"
-              min={0}
-              max={23}
-              step={1}
-              value={heatmapHour}
-              onChange={(e) => setHeatmapHour(Number(e.target.value))}
-              aria-label="Select hour of day"
-              className="ejeeps-slider w-full cursor-pointer"
-            />
-            <div className="mt-1 flex items-center justify-between text-[10px] font-semibold text-slate-400">
-              <span>12 AM</span>
-              <span>6 AM</span>
-              <span>12 PM</span>
-              <span>6 PM</span>
-              <span>11 PM</span>
+            <div className="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-200/80">
+              <input
+                type="range"
+                min={0}
+                max={23}
+                step={1}
+                value={heatmapHour}
+                onChange={(e) => setHeatmapHour(Number(e.target.value))}
+                aria-label="Select hour of day"
+                className="ejeeps-slider w-full cursor-pointer accent-[#0D9488]"
+              />
+              <div className="mt-1 flex items-center justify-between text-[10px] font-semibold text-slate-400">
+                <span>12 AM</span>
+                <span>6 AM</span>
+                <span>12 PM</span>
+                <span>6 PM</span>
+                <span>11 PM</span>
+              </div>
             </div>
           </div>
         </section>
