@@ -4,7 +4,6 @@ import {
   Flame,
   LocateFixed,
   LogIn,
-  LogOut,
   MapPin,
   Radio,
   Users,
@@ -621,46 +620,33 @@ export default function MapView({
             </div>
           </div>
 
-          {/* Right Action Pill: Quick Driver Login / Sign Out */}
-          <div className="pointer-events-auto flex items-center gap-2 shrink-0">
-            {mode === "driver" && driver && (
-              <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3 py-2 text-xs font-bold text-slate-700 shadow-lg ring-1 ring-slate-900/5">
-                <Users className="h-3.5 w-3.5 text-[#00B14F]" />
-                <span>{totalWaiting}</span>
-                <span className="text-slate-300">|</span>
-                <span className="font-mono text-slate-800">
-                  {driver.plate_number}
-                </span>
-              </div>
-            )}
-
-            {mode === "commuter" ? (
-              <button
-                type="button"
-                onClick={onOpenAuth}
-                className="flex h-10 items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3.5 text-xs font-bold text-slate-800 shadow-lg ring-1 ring-slate-900/5 hover:bg-emerald-50 hover:text-[#00B14F] transition cursor-pointer"
-                title="Driver Login"
-              >
-                <LogIn className="h-4 w-4 text-[#00B14F]" />
-                <span className="hidden sm:inline">Driver Mode</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsDriverOnline(false);
-                  setHeatmapPanelOpen(false);
-                  setShowHeatmap(false);
-                  onLogout();
-                }}
-                className="flex h-10 items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3.5 text-xs font-bold text-slate-700 shadow-lg ring-1 ring-slate-900/5 hover:bg-red-50 hover:text-red-600 transition cursor-pointer"
-                title="Sign Out"
-              >
-                <LogOut className="h-4 w-4" />
-                <span className="hidden sm:inline">Sign Out</span>
-              </button>
-            )}
-          </div>
+          {/* Right Action Pill: Quick Driver Login or Driver Stats */}
+          {(mode === "commuter" || (mode === "driver" && driver)) && (
+            <div className="pointer-events-auto flex items-center gap-2 shrink-0">
+              {mode === "commuter" ? (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="flex h-10 items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3.5 text-xs font-bold text-slate-800 shadow-lg ring-1 ring-slate-900/5 hover:bg-emerald-50 hover:text-[#00B14F] transition cursor-pointer"
+                  title="Driver Login"
+                >
+                  <LogIn className="h-4 w-4 text-[#00B14F]" />
+                  <span className="hidden sm:inline">Driver Mode</span>
+                </button>
+              ) : (
+                driver && (
+                  <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3 py-2 text-xs font-bold text-slate-700 shadow-lg ring-1 ring-slate-900/5">
+                    <Users className="h-3.5 w-3.5 text-[#00B14F]" />
+                    <span>{totalWaiting}</span>
+                    <span className="text-slate-300">|</span>
+                    <span className="font-mono text-slate-800">
+                      {driver.plate_number}
+                    </span>
+                  </div>
+                )
+              )}
+            </div>
+          )}
         </div>
 
         {/* Mobile-Only Quick Swipeable Route Filter Chips (Commuter Mode) */}
