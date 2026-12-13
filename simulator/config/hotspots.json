@@ -1,0 +1,250 @@
+{
+  "hotspots": [
+    {
+      "id": "hs_01",
+      "label": "Corridor Hotspot #1",
+      "lat": 8.2451,
+      "lng": 124.2429,
+      "scatter_radius_m": 27,
+      "base_weight": 0.58,
+      "route_codes": [
+        "7D",
+        "7C"
+      ],
+      "source": "legacy_heatmap_ts"
+    },
+    {
+      "id": "hs_02",
+      "label": "Corridor Hotspot #2",
+      "lat": 8.242,
+      "lng": 124.2481,
+      "scatter_radius_m": 35,
+      "base_weight": 0.85,
+      "route_codes": [
+        "7D",
+        "7C",
+        "7A"
+      ],
+      "source": "legacy_heatmap_ts"
+    },
+    {
+      "id": "hs_03",
+      "label": "Corridor Hotspot #3",
+      "lat": 8.241,
+      "lng": 124.246,
+      "scatter_radius_m": 18,
+      "base_weight": 0.48,
+      "route_codes": [
+        "7D",
+        "7C",
+        "7A"
+      ],
+      "source": "legacy_heatmap_ts"
+    },
+    {
+      "id": "hs_04",
+      "label": "Corridor Hotspot #4",
+      "lat": 8.2389,
+      "lng": 124.2443,
+      "scatter_radius_m": 18,
+      "base_weight": 0.45,
+      "route_codes": [
+        "7D",
+        "7C",
+        "7A"
+      ],
+      "source": "legacy_heatmap_ts"
+    },
+    {
+      "id": "hs_05",
+      "label": "Corridor Hotspot #5",
+      "lat": 8.2381,
+      "lng": 124.2442,
+      "scatter_radius_m": 32,
+      "base_weight": 0.86,
+      "route_codes": [
+        "7D",
+        "7C",
+        "7A"
+      ],
+      "source": "legacy_heatmap_ts"
+    },
+    {
+      "id": "hs_06",
+      "label": "Corridor Hotspot #6",
+      "lat": 8.2385,
+      "lng": 124.2405,
+      "scatter_radius_m": 18,
+      "base_weight": 0.49,
+      "route_codes": [
+        "7C"
+      ],
+      "source": "legacy_heatmap_ts"
+    },
+    {
+      "id": "hs_07",
+      "label": "Santiago Brgy Hall",
+      "lat": 8.25101,
+      "lng": 124.24439,
+      "scatter_radius_m": 25,
+      "base_weight": 0.9,
+      "route_codes": [
+        "7D"
+      ],
+      "source": "legacy_data_json"
+    },
+    {
+      "id": "hs_08",
+      "label": "Santiago Brgy Hall Stop #2",
+      "lat": 8.24963,
+      "lng": 124.24395,
+      "scatter_radius_m": 25,
+      "base_weight": 0.7,
+      "route_codes": [
+        "7D"
+      ],
+      "source": "legacy_data_json"
+    },
+    {
+      "id": "hs_09",
+      "label": "Santiago-Canaway Stop #2",
+      "lat": 8.24013,
+      "lng": 124.241,
+      "scatter_radius_m": 25,
+      "base_weight": 0.7,
+      "route_codes": [
+        "7C"
+      ],
+      "source": "legacy_data_json"
+    },
+    {
+      "id": "hs_10",
+      "label": "Santiago-Canaway Stop #3",
+      "lat": 8.22979,
+      "lng": 124.23822,
+      "scatter_radius_m": 25,
+      "base_weight": 0.85,
+      "route_codes": [
+        "1S",
+        "7A",
+        "7C",
+        "7D"
+      ],
+      "source": "legacy_data_json"
+    },
+    {
+      "id": "hs_11",
+      "label": "Riverside Terminal",
+      "lat": 8.21928,
+      "lng": 124.25817,
+      "scatter_radius_m": 25,
+      "base_weight": 0.75,
+      "route_codes": [
+        "6A"
+      ],
+      "source": "legacy_data_json"
+    },
+    {
+      "id": "hs_12",
+      "label": "Isabel Village / Pala-o 542 / Riverside Stop #2",
+      "lat": 8.22092,
+      "lng": 124.26119,
+      "scatter_radius_m": 25,
+      "base_weight": 0.9,
+      "route_codes": [
+        "6A"
+      ],
+      "source": "legacy_data_json"
+    },
+    {
+      "id": "hs_13",
+      "label": "Isabel Village / Pala-o 542 / Riverside Stop #3",
+      "lat": 8.22154,
+      "lng": 124.26212,
+      "scatter_radius_m": 25,
+      "base_weight": 0.7,
+      "route_codes": [
+        "6A"
+      ],
+      "source": "legacy_data_json"
+    },
+    {
+      "id": "hs_14",
+      "label": "Tambo-Gerona Terminal",
+      "lat": 8.24137,
+      "lng": 124.26109,
+      "scatter_radius_m": 25,
+      "base_weight": 0.75,
+      "route_codes": [
+        "7A"
+      ],
+      "source": "derived_from_route_geometry"
+    },
+    {
+      "id": "hs_15",
+      "label": "Tambo Mid-Corridor",
+      "lat": 8.24395,
+      "lng": 124.25851,
+      "scatter_radius_m": 25,
+      "base_weight": 0.65,
+      "route_codes": [
+        "7A"
+      ],
+      "source": "derived_from_route_geometry"
+    },
+    {
+      "id": "hs_16",
+      "label": "City Proper Junction (7A)",
+      "lat": 8.22969,
+      "lng": 124.23899,
+      "scatter_radius_m": 25,
+      "base_weight": 0.65,
+      "route_codes": [
+        "1S",
+        "7A",
+        "7C",
+        "7D"
+      ],
+      "source": "derived_from_route_geometry"
+    },
+    {
+      "id": "hs_17",
+      "label": "Tubod-Rosario Heights Terminal",
+      "lat": 8.21461,
+      "lng": 124.24332,
+      "scatter_radius_m": 25,
+      "base_weight": 0.75,
+      "route_codes": [
+        "1S"
+      ],
+      "source": "derived_from_route_geometry"
+    },
+    {
+      "id": "hs_18",
+      "label": "Tubod Highway Stop",
+      "lat": 8.21985,
+      "lng": 124.24183,
+      "scatter_radius_m": 25,
+      "base_weight": 0.65,
+      "route_codes": [
+        "1S"
+      ],
+      "source": "derived_from_route_geometry"
+    },
+    {
+      "id": "hs_19",
+      "label": "Poblacion Turnaround (1S)",
+      "lat": 8.22962,
+      "lng": 124.23385,
+      "scatter_radius_m": 25,
+      "base_weight": 0.65,
+      "route_codes": [
+        "1S",
+        "7A",
+        "7C",
+        "7D"
+      ],
+      "source": "derived_from_route_geometry"
+    }
+  ]
+}
