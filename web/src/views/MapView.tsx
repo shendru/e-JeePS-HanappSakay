@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Check,
-  Flame,
-  // LocateFixed,
-  LogIn,
-  Radio,
-  Users,
-} from "lucide-react";
+import { Check, Flame, Radio, Users } from "lucide-react";
 import ShowMap from "../components/ShowMap";
 import SideMenu from "../components/SideMenu";
 import TermsModal from "../components/TermsModal";
@@ -114,7 +107,6 @@ export default function MapView({
   const [commuterFix, setCommuterFix] = useState<GeoFix | null>(null);
   // Demo Iligan GPS always ON for commuters
   const [useDemoGps] = useState(true);
-  // const [useDemoGps, setUseDemoGps] = useState(true);
   const [commuterStatusText, setCommuterStatusText] = useState(
     "Select a route to track live jeepneys",
   );
@@ -642,31 +634,17 @@ export default function MapView({
             )}
           </div>
 
-          {/* Right Action Pill: Quick Driver Login or Driver Stats */}
-          {(mode === "commuter" || (mode === "driver" && driver)) && (
+          {/* Right Action Pill: Driver Stats Only */}
+          {mode === "driver" && driver && (
             <div className="pointer-events-auto flex items-center gap-2 shrink-0">
-              {mode === "commuter" ? (
-                <button
-                  type="button"
-                  onClick={onOpenAuth}
-                  className="flex h-10 items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3.5 text-xs font-bold text-slate-800 shadow-lg ring-1 ring-slate-900/5 hover:bg-emerald-50 hover:text-[#00B14F] transition cursor-pointer"
-                  title="Driver Login"
-                >
-                  <LogIn className="h-4 w-4 text-[#00B14F]" />
-                  <span className="hidden sm:inline">Driver Mode</span>
-                </button>
-              ) : (
-                driver && (
-                  <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3 py-2 text-xs font-bold text-slate-700 shadow-lg ring-1 ring-slate-900/5">
-                    <Users className="h-3.5 w-3.5 text-[#00B14F]" />
-                    <span>{totalWaiting}</span>
-                    <span className="text-slate-300">|</span>
-                    <span className="font-mono text-slate-800">
-                      {driver.plate_number}
-                    </span>
-                  </div>
-                )
-              )}
+              <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3 py-2 text-xs font-bold text-slate-700 shadow-lg ring-1 ring-slate-900/5">
+                <Users className="h-3.5 w-3.5 text-[#00B14F]" />
+                <span>{totalWaiting}</span>
+                <span className="text-slate-300">|</span>
+                <span className="font-mono text-slate-800">
+                  {driver.plate_number}
+                </span>
+              </div>
             </div>
           )}
         </div>
@@ -713,7 +691,7 @@ export default function MapView({
         )}
       </header>
 
-      {/* Floating Map Action Buttons (Thumb-Friendly Right Edge) */}
+      {/* Floating Map Action Buttons (Driver Mode) */}
       <div
         className={`pointer-events-none absolute right-3 z-30 flex flex-col items-end gap-2.5 transition-all duration-200 md:right-4 ${
           isHeatmapSliderVisible
@@ -721,29 +699,7 @@ export default function MapView({
             : "bottom-28 md:bottom-6"
         }`}
       >
-        {mode ===
-        "commuter" ? /* Demo Iligan GPS is always ON — toggle button commented out
-          <button
-            type="button"
-            onClick={() => setUseDemoGps((v) => !v)}
-            title={
-              useDemoGps
-                ? "Demo Iligan GPS is ON"
-                : "Switch to Demo Iligan GPS"
-            }
-            className={`pointer-events-auto flex h-11 items-center gap-2 rounded-full px-3.5 text-xs font-bold shadow-lg transition cursor-pointer ${
-              useDemoGps
-                ? "bg-[#00B14F] text-white ring-2 ring-white"
-                : "bg-white/95 text-slate-700 ring-1 ring-slate-900/5 hover:bg-slate-50"
-            }`}
-          >
-            <LocateFixed className="h-4 w-4" />
-            <span className="hidden sm:inline">
-              {useDemoGps ? "Demo GPS ON" : "Demo GPS"}
-            </span>
-          </button>
-          */
-        null : (
+        {mode === "driver" && (
           <>
             {!isHeatmapSliderVisible && (
               <button
@@ -883,8 +839,6 @@ export default function MapView({
         destination={destination}
         onSetDestination={setDestination}
         commuterStatusText={commuterStatusText}
-        // useDemoGps={useDemoGps}
-        // onToggleDemoGps={() => setUseDemoGps((v) => !v)}
         driver={driver}
         driverRouteId={driverRouteId}
         onChangeDriverRoute={setDriverRouteId}
