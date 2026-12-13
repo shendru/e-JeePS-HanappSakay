@@ -110,6 +110,65 @@ function createCirclePolygon(
   return ring;
 }
 
+/** Snap a [lng, lat] point to the closest point on any visible route polyline */
+function snapPointToRoutes(
+  lng: number,
+  lat: number,
+  routes: RouteSummary[],
+): [number, number] {
+  if (routes.length === 0) return [lng, lat];
+
+  const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+  let bestLng = lng;
+  let bestLat = lat;
+  let minDistSq = Infinity;
+
+  const checkLine = (coords: [number, number][]) => {
+    for (let i = 0; i < coords.length - 1; i++) {
+      const [ax, ay] = coords[i];
+      const [bx, by] = coords[i + 1];
+
+      const dx = (bx - ax) * cosLat;
+      const dy = by - ay;
+      const lenSq = dx * dx + dy * dy;
+
+      let t = 0;
+      if (lenSq > 0) {
+        t = ((lng - ax) * cosLat * dx + (lat - ay) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+      }
+
+      const projLng = ax + (bx - ax) * t;
+      const projLat = ay + (by - ay) * t;
+      const distX = (lng - projLng) * cosLat;
+      const distY = lat - projLat;
+      const distSq = distX * distX + distY * distY;
+
+      if (distSq < minDistSq) {
+        minDistSq = distSq;
+        bestLng = projLng;
+        bestLat = projLat;
+      }
+    }
+  };
+
+  for (const r of routes) {
+    const geom = r.geometry as {
+      type: string;
+      coordinates: unknown;
+    };
+    if (geom.type === "LineString") {
+      checkLine(geom.coordinates as [number, number][]);
+    } else if (geom.type === "MultiLineString") {
+      for (const line of geom.coordinates as [number, number][][]) {
+        checkLine(line);
+      }
+    }
+  }
+
+  return [bestLng, bestLat];
+}
+
 export default function ShowMap({
   mode,
   visibleRoutes,
@@ -414,7 +473,7 @@ export default function ShowMap({
     else map.once("load", apply);
   }, [shortestPathCoords]);
 
-  // 4. Render Legacy-Style Orange Circle Heatmaps
+  // 4. Render Road-Snapped Orange Circle Heatmaps
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -427,8 +486,13 @@ export default function ShowMap({
 
       const features = showHeatmap
         ? heatmapCells.map((cell) => {
-            // Radius scales smoothly between 75m and 160m based on demand intensity
-            const radiusM = 75 + cell.intensity * 85;
+            const [snappedLng, snappedLat] = snapPointToRoutes(
+              cell.lng,
+              cell.lat,
+              visibleRoutes,
+            );
+            // Tighter radius (45m–100m) so demand zones stay aligned along the road
+            const radiusM = 45 + cell.intensity * 55;
             return {
               type: "Feature" as const,
               properties: {
@@ -438,7 +502,9 @@ export default function ShowMap({
               },
               geometry: {
                 type: "Polygon" as const,
-                coordinates: [createCirclePolygon(cell.lng, cell.lat, radiusM)],
+                coordinates: [
+                  createCirclePolygon(snappedLng, snappedLat, radiusM),
+                ],
               },
             };
           })
@@ -452,9 +518,9 @@ export default function ShowMap({
 
     if (mapReadyRef.current) apply();
     else map.once("load", apply);
-  }, [heatmapCells, showHeatmap]);
+  }, [heatmapCells, showHeatmap, visibleRoutes]);
 
-  // 5. Render Live Waiting Commuters (Driver mode, using exact legacy 🧍 icon)
+  // 5. Render Road-Snapped Live Waiting Commuters (Driver mode, using exact legacy 🧍 icon)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -467,6 +533,12 @@ export default function ShowMap({
     if (mode !== "driver") return;
 
     for (const cluster of waitingClusters) {
+      const [snappedLng, snappedLat] = snapPointToRoutes(
+        cluster.lng,
+        cluster.lat,
+        visibleRoutes,
+      );
+
       const el = document.createElement("div");
       el.className = "legacy-commuter-cluster";
       el.innerHTML =
@@ -483,13 +555,13 @@ export default function ShowMap({
       );
 
       const marker = new maplibregl.Marker({ element: el, anchor: "center" })
-        .setLngLat([cluster.lng, cluster.lat])
+        .setLngLat([snappedLng, snappedLat])
         .setPopup(popup)
         .addTo(map);
 
       clusterMarkersRef.current.push(marker);
     }
-  }, [mode, waitingClusters]);
+  }, [mode, waitingClusters, visibleRoutes]);
 
   // 6. Render Current Position Marker (exact legacy 🧍 in Commuter mode; highlighted YOU jeepney in Driver mode)
   useEffect(() => {
