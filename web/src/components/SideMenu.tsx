@@ -14,6 +14,7 @@ import {
   Power,
   Search,
   SlidersHorizontal,
+  UserRound,
   X,
 } from "lucide-react";
 import PUVRoutes from "./PUVRoutes";
@@ -212,13 +213,13 @@ export default function SideMenu({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base ${
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
                       isDriverOnline
-                        ? "bg-emerald-100 text-[#00B14F]"
+                        ? "bg-blue-100 text-[#2563EB]"
                         : "bg-slate-200 text-slate-600"
                     }`}
                   >
-                    🧍
+                    <UserRound className="h-5 w-5" />
                   </span>
                   <div className="min-w-0">
                     <div className="text-sm font-bold text-slate-900">
@@ -470,14 +471,14 @@ export default function SideMenu({
                   </select>
                 </div>
 
-                {/* Primary Online / Offline Action Button */}
+                {/* Primary Start / Stop Driving Button */}
                 <button
                   type="button"
                   onClick={onToggleDriverOnline}
                   className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 px-4 text-sm font-bold text-white shadow-sm transition cursor-pointer ${
                     isDriverOnline
-                      ? "bg-red-500 hover:bg-red-600"
-                      : "bg-[#00B14F] hover:bg-[#009944]"
+                      ? "bg-[#00B14F] hover:bg-[#009944]"
+                      : "bg-red-500 hover:bg-red-600"
                   }`}
                 >
                   <Power className="h-4 w-4" />
@@ -491,8 +492,11 @@ export default function SideMenu({
                   <div className="text-[11px] font-semibold text-slate-500">
                     Waiting Now
                   </div>
-                  <div className="mt-1 text-xl font-extrabold text-slate-900">
-                    🧍 {totalWaiting}
+                  <div className="mt-1 flex items-center gap-1.5 text-xl font-extrabold text-slate-900">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-100 text-[#2563EB]">
+                      <UserRound className="h-4 w-4" />
+                    </span>
+                    <span>{totalWaiting}</span>
                   </div>
                 </div>
 

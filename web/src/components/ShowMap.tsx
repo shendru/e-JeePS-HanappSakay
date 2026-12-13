@@ -79,15 +79,80 @@ function createLegacyJeepneySvg(fillColor: string, size = 26): string {
 
 /** Distinct marker markup so the driver can immediately spot their own jeepney */
 function createSelfJeepneyHtml(plateLabel?: string | null): string {
-  const badgeText = plateLabel?.trim() ? `YOU · ${plateLabel.trim()}` : "YOU";
+  // const badgeText = plateLabel?.trim() ? `YOU · ${plateLabel.trim()}` : "YOU";
   return `
     <div class="relative flex flex-col items-center">
       <span class="mb-0.5 rounded-full bg-[#00B14F] px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white shadow-md ring-2 ring-white whitespace-nowrap">
-        ${badgeText}
+        YOU
       </span>
       <div class="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/20 ring-2 ring-[#00B14F]">
         ${createLegacyJeepneySvg("#00B14F", 28)}
       </div>
+    </div>
+  `;
+}
+
+/** Modern teardrop commuter pin for waiting passengers on the Driver map */
+function createWaitingCommuterHtml(overflow = 0): string {
+  const badge =
+    overflow > 0
+      ? `<span class="absolute -top-1.5 -right-2 rounded-full bg-slate-900 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white ring-2 ring-white shadow-sm">+${overflow}</span>`
+      : "";
+
+  return `
+    <div class="relative flex items-center justify-center transition-transform duration-150 hover:scale-110">
+      <svg xmlns="http://www.w3.org/2000/svg" width="26" height="32" viewBox="0 0 32 38"
+        style="filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.35));" aria-hidden="true">
+        <path
+          d="M16 2 C9.37 2 4 7.37 4 14 C4 22.5 16 35 16 35 C16 35 28 22.5 28 14 C28 7.37 22.63 2 16 2 Z"
+          fill="#2563EB"
+          stroke="#FFFFFF"
+          stroke-width="2.2"
+          stroke-linejoin="round"
+        />
+        <circle cx="16" cy="10.2" r="2.7" fill="#FFFFFF" />
+        <path
+          d="M11.2 19.2 C11.2 16.3 13.3 14.3 16 14.3 C18.7 14.3 20.8 16.3 20.8 19.2 Q16 21 11.2 19.2 Z"
+          fill="#FFFFFF"
+        />
+      </svg>
+      ${badge}
+    </div>
+  `;
+}
+
+/** Modern pulsing locator badge for the commuter's own live GPS position */
+function createCommuterSelfHtml(): string {
+  return `
+    <div class="relative flex h-10 w-10 items-center justify-center">
+      <span class="absolute inline-flex h-9 w-9 rounded-full bg-[#2563EB]/30 animate-ping"></span>
+      <span class="relative flex h-8 w-8 items-center justify-center rounded-full bg-[#2563EB] text-white ring-[2.5px] ring-white shadow-lg">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+          fill="currentColor" aria-hidden="true">
+          <circle cx="12" cy="7.5" r="3.5" />
+          <path d="M5.5 19.5c0-3.4 2.9-5.8 6.5-5.8s6.5 2.4 6.5 5.8a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1Z" />
+        </svg>
+      </span>
+    </div>
+  `;
+}
+
+/** Modern orange teardrop pin matching the Plan Your Trip destination dot */
+function createDestinationPinHtml(): string {
+  return `
+    <div class="relative flex flex-col items-center select-none">
+      <svg xmlns="http://www.w3.org/2000/svg" width="32" height="40" viewBox="0 0 32 40"
+        style="filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.35));" aria-hidden="true">
+        <path
+          d="M16 2 C8.82 2 3 7.82 3 15 C3 24.4 16 37 16 37 C16 37 29 24.4 29 15 C29 7.82 23.18 2 16 2 Z"
+          fill="#F97316"
+          stroke="#FFFFFF"
+          stroke-width="2.4"
+          stroke-linejoin="round"
+        />
+        <circle cx="16" cy="14.5" r="5" fill="#FFFFFF" />
+        <circle cx="16" cy="14.5" r="2.2" fill="#F97316" />
+      </svg>
     </div>
   `;
 }
@@ -520,7 +585,7 @@ export default function ShowMap({
     else map.once("load", apply);
   }, [heatmapCells, showHeatmap, visibleRoutes]);
 
-  // 5. Render Road-Snapped Live Waiting Commuters (scattered along the road)
+  // 5. Render Road-Snapped Live Waiting Commuters (scattered modern commuter pins)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -570,29 +635,24 @@ export default function ShowMap({
           ((rand2 - 0.5) * 6) /
           (111_320 * Math.max(0.2, Math.cos((snappedLat * Math.PI) / 180)));
 
-        const el = document.createElement("div");
-        el.className = "legacy-commuter-cluster";
-
-        // If a cluster has more than MAX_ICONS_PER_CLUSTER, show the remainder on the last icon
         const overflow =
           i === iconCount - 1 && cluster.count > MAX_ICONS_PER_CLUSTER
             ? cluster.count - MAX_ICONS_PER_CLUSTER + 1
             : 0;
 
-        el.innerHTML =
-          overflow > 0
-            ? `<span>🧍</span><span class="legacy-commuter-badge">+${overflow}</span>`
-            : `<span>🧍</span>`;
+        const el = document.createElement("div");
+        el.className = "cursor-pointer select-none";
+        el.innerHTML = createWaitingCommuterHtml(overflow);
 
         const popup = new maplibregl.Popup({
           closeButton: false,
-          offset: 14,
+          offset: 28,
         }).setHTML(
           `<div class="text-xs font-bold">${cluster.count} waiting ${cluster.count === 1 ? "commuter" : "commuters"} nearby</div>
            <div class="text-[11px] text-gray-500">Anonymized roadside area</div>`,
         );
 
-        const marker = new maplibregl.Marker({ element: el, anchor: "center" })
+        const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
           .setLngLat([snappedLng + nudgeLng, snappedLat + nudgeLat])
           .setPopup(popup)
           .addTo(map);
@@ -602,7 +662,7 @@ export default function ShowMap({
     }
   }, [mode, waitingClusters, visibleRoutes]);
 
-  // 6. Render Current Position Marker (exact legacy 🧍 in Commuter mode; highlighted YOU jeepney in Driver mode)
+  // 6. Render Current Position Marker (modern pulsing commuter badge in Commuter mode; highlighted YOU jeepney in Driver mode)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -616,9 +676,8 @@ export default function ShowMap({
 
     const el = document.createElement("div");
     if (mode === "commuter") {
-      el.className = "text-xl font-bold select-none";
-      el.style.filter = "drop-shadow(0 2px 4px rgba(0,0,0,0.45))";
-      el.textContent = "🧍";
+      el.className = "select-none";
+      el.innerHTML = createCommuterSelfHtml();
       el.title = currentFix.isSimulatedFix
         ? "Demo Location (Iligan)"
         : "Your Location";
@@ -654,7 +713,7 @@ export default function ShowMap({
       .addTo(map);
   }, [currentFix, mode, currentDriverPlate]);
 
-  // 7. Render Destination Marker (exact legacy 📍 pin)
+  // 7. Render Destination Marker (modern orange teardrop pin)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -665,9 +724,9 @@ export default function ShowMap({
     if (!destination) return;
 
     const el = document.createElement("div");
-    el.className = "text-xl font-bold select-none";
-    el.style.filter = "drop-shadow(0 2px 4px rgba(0,0,0,0.45))";
-    el.textContent = "📍";
+    el.className = "select-none";
+    el.innerHTML = createDestinationPinHtml();
+    el.title = "Destination";
 
     destMarkerRef.current = new maplibregl.Marker({
       element: el,
