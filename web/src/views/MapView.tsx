@@ -68,6 +68,40 @@ function getDefaultManilaDayHour(): { day: number; hour: number } {
   return { day: manila.getDay(), hour: manila.getHours() };
 }
 
+function getRouteStartPoint(route: RouteSummary | null): {
+  lat: number;
+  lng: number;
+} {
+  if (!route) return DEFAULT_COMMUTER_POS;
+  const geom = route.geometry as { type?: string; coordinates?: unknown };
+  let firstCoord: [number, number] | undefined;
+
+  if (geom.type === "LineString" && Array.isArray(geom.coordinates)) {
+    firstCoord = geom.coordinates[0] as [number, number] | undefined;
+  } else if (
+    geom.type === "MultiLineString" &&
+    Array.isArray(geom.coordinates) &&
+    Array.isArray(geom.coordinates[0])
+  ) {
+    firstCoord = (geom.coordinates[0] as [number, number][])[0];
+  }
+
+  if (
+    firstCoord &&
+    firstCoord.length >= 2 &&
+    Number.isFinite(firstCoord[0]) &&
+    Number.isFinite(firstCoord[1])
+  ) {
+    return { lng: firstCoord[0], lat: firstCoord[1] };
+  }
+
+  return DEFAULT_COMMUTER_POS;
+}
+
+function isWithinIliganBounds(lat: number, lng: number): boolean {
+  return lat >= 8.08 && lat <= 8.38 && lng >= 124.08 && lng <= 124.42;
+}
+
 interface MapViewProps {
   mode: AppMode;
   routes: RouteSummary[];
@@ -139,6 +173,7 @@ export default function MapView({
 
   const sessionIdRef = useRef(getOrCreateEphemeralSessionId());
   const commuterFixRef = useRef<GeoFix | null>(null);
+  const routesRef = useRef<RouteSummary[]>(routes);
   const commuterSocketsRef = useRef(new Map<number, CommuterSocketHandle>());
   const driverSocketRef = useRef<DriverSocketHandle | null>(null);
   const wakeLockRef = useRef(new ScreenWakeLockController());
@@ -146,6 +181,10 @@ export default function MapView({
   useEffect(() => {
     commuterFixRef.current = commuterFix;
   }, [commuterFix]);
+
+  useEffect(() => {
+    routesRef.current = routes;
+  }, [routes]);
 
   // Reset heatmap slider and snap to current time when switching roles
   useEffect(() => {
@@ -412,7 +451,7 @@ export default function MapView({
     };
   }, [destination, commuterFix]);
 
-  // 5. Driver Mode: Live WebSocket Telemetry + Waiting Clusters + Wake Lock
+  // 5. Driver Mode: Immediate Stationary YOU Marker + Live GPS Upgrade + Wake Lock
   useEffect(() => {
     if (
       mode !== "driver" ||
@@ -431,39 +470,89 @@ export default function MapView({
       return;
     }
 
+    const activeRoute =
+      routesRef.current.find((r) => r.id === driverRouteId) ?? null;
+    const startPoint = getRouteStartPoint(activeRoute);
+
     setDriverNotice(null);
     void wakeLockRef.current.enable().then(setWakeLockActive);
+
+    let hasLiveGpsFix = false;
+    let hasSetStationaryMarker = false;
+    let stationaryFix: GeoFix | null = null;
+
+    const sendFixTelemetry = (handle: DriverSocketHandle, fix: GeoFix) => {
+      handle.sendTelemetry({
+        lat: Number(fix.lat.toFixed(6)),
+        lng: Number(fix.lng.toFixed(6)),
+        heading: Number(fix.heading.toFixed(1)),
+        speed_kph: Number(fix.speedKph.toFixed(1)),
+        timestamp: new Date().toISOString(),
+      });
+    };
 
     const wsHandle = connectDriverRoute(driverRouteId, driverToken, {
       onClusters: (msg) => {
         setWaitingClusters(msg.clusters);
         setTotalWaiting(msg.total_waiting);
       },
-      onStatus: setDriverWsStatus,
+      onStatus: (status) => {
+        setDriverWsStatus(status);
+        if (status === "connected" && !hasLiveGpsFix && stationaryFix) {
+          sendFixTelemetry(wsHandle, stationaryFix);
+        }
+      },
       onError: (msg) => setDriverNotice(msg),
     });
     driverSocketRef.current = wsHandle;
 
-    const locService = createBrowserLocationService();
-    const stopWatch = locService.watchPosition({
+    // Immediately show a stationary YOU jeepney on the active route
+    const stationaryService = createIliganDemoLocationService(startPoint);
+    const stopStationary = stationaryService.watchPosition({
       onFix: (fix) => {
+        stationaryFix = fix;
+        if (!hasLiveGpsFix) {
+          if (!hasSetStationaryMarker) {
+            hasSetStationaryMarker = true;
+            setDriverFix(fix);
+          }
+          sendFixTelemetry(wsHandle, fix);
+        }
+      },
+      onError: () => {
+        // Stationary fallback stays silent
+      },
+    });
+
+    // Keep stationary driver alive in Redis until a live Iligan GPS fix arrives
+    const heartbeatInterval = window.setInterval(() => {
+      if (!hasLiveGpsFix && stationaryFix) {
+        sendFixTelemetry(wsHandle, stationaryFix);
+      }
+    }, 5000);
+
+    // Automatically upgrade to live browser GPS if a valid Iligan City fix arrives
+    const browserService = createBrowserLocationService();
+    const stopBrowserWatch = browserService.watchPosition({
+      onFix: (fix) => {
+        if (!isWithinIliganBounds(fix.lat, fix.lng)) {
+          return;
+        }
+        hasLiveGpsFix = true;
+        stopStationary();
         setDriverFix(fix);
         setDriverNotice(null);
-        wsHandle.sendTelemetry({
-          lat: Number(fix.lat.toFixed(6)),
-          lng: Number(fix.lng.toFixed(6)),
-          heading: Number(fix.heading.toFixed(1)),
-          speed_kph: Number(fix.speedKph.toFixed(1)),
-          timestamp: fix.timestamp,
-        });
+        sendFixTelemetry(wsHandle, fix);
       },
-      onError: (_reason, msg) => {
-        setDriverNotice(msg);
+      onError: () => {
+        // Keep the stationary YOU jeepney visible if browser GPS is unavailable
       },
     });
 
     return () => {
-      stopWatch();
+      window.clearInterval(heartbeatInterval);
+      stopStationary();
+      stopBrowserWatch();
       wsHandle.close();
       driverSocketRef.current = null;
       void wakeLockRef.current.disable();
