@@ -91,7 +91,7 @@ interface SideMenuProps {
   // Commuter trip planner + GPS
   destination: [number, number] | null;
   onSetDestination: (coords: [number, number] | null) => void;
-  commuterStatusText: string;
+  commuterStatusText?: string;
   // Driver controls
   driver: DriverProfile | null;
   driverRouteId: number | null;
@@ -126,7 +126,6 @@ export default function SideMenu({
   onToggleRoute,
   destination,
   onSetDestination,
-  commuterStatusText,
   driver,
   driverRouteId,
   onChangeDriverRoute,
@@ -753,14 +752,6 @@ export default function SideMenu({
                 </div>
               </section>
 
-              {/* Subtle Status Bar (mirrors AuthView's bottom helper strip) */}
-              <section className="rounded-xl bg-slate-50 px-3.5 py-2.5 ring-1 ring-slate-200/80">
-                <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-600">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#0D9488] ring-4 ring-teal-100" />
-                  <span>{commuterStatusText}</span>
-                </div>
-              </section>
-
               {/* AuthView-Style Quick-Entry Card for Driver Login */}
               <section>
                 <button
@@ -940,24 +931,29 @@ export default function SideMenu({
                 <div className="w-full border-t border-slate-200" />
               </div>
 
-              {/* Option 4: Casual & Friendly Exit Card */}
-              <section className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200/80 space-y-3">
-                <div className="space-y-0.5">
-                  <div className="text-xs font-extrabold text-slate-900">
-                    Not driving today?
-                  </div>
-                  <p className="text-xs font-medium text-slate-500">
-                    Head back to the start screen to track routes as a commuter
-                    or sign in to a different account.
-                  </p>
-                </div>
+              {/* AuthView-Style Quick-Entry Card to Exit Driver Mode */}
+              <section>
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="group flex w-full items-center justify-center gap-2 rounded-xl bg-white hover:bg-red-50 py-2.5 px-4 text-xs font-bold text-slate-700 hover:text-red-600 ring-1 ring-slate-200 hover:ring-red-200 shadow-xs transition cursor-pointer"
+                  className="group flex w-full items-center justify-between gap-3 rounded-2xl bg-teal-50/80 p-4 text-left ring-1 ring-teal-200/90 hover:bg-teal-100/70 transition cursor-pointer"
                 >
-                  <LogOut className="h-3.5 w-3.5 text-slate-400 group-hover:text-red-500 transition" />
-                  <span>Exit Driver Mode</span>
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B1528] to-[#0E3F4A] text-[#2BE4A7] shadow-sm">
+                      <LogOut className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-extrabold text-slate-900">
+                        Not driving today?
+                      </div>
+                      <div className="text-xs font-medium text-slate-600 truncate">
+                        Exit Driver Mode / Back to Login
+                      </div>
+                    </div>
+                  </div>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#0B1528] shadow-xs group-hover:translate-x-0.5 transition">
+                    <ArrowRight className="h-4 w-4" />
+                  </span>
                 </button>
               </section>
             </>

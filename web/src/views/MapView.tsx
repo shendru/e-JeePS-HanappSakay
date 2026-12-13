@@ -806,7 +806,7 @@ export default function MapView({
               type="button"
               onClick={() => setIsDriverOnline((v) => !v)}
               title={isDriverOnline ? "Stop Driving" : "Start Driving"}
-              className={`pointer-events-auto flex h-11 items-center gap-2 rounded-full px-4 text-xs font-extrabold shadow-lg transition cursor-pointer ${
+              className={`pointer-events-auto mb-2 flex h-11 items-center gap-2 rounded-full px-4 text-xs font-extrabold shadow-lg transition cursor-pointer ${
                 isDriverOnline
                   ? "bg-gradient-to-r from-[#0B1528] to-[#0E3F4A] hover:from-[#12223D] hover:to-[#11525E] text-white ring-1 ring-[#2BE4A7]/45"
                   : "bg-[#2BE4A7] hover:bg-[#22D39A] text-[#0B1528] ring-1 ring-[#0B1528]/10"
