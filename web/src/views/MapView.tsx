@@ -1,13 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Check,
-  Flame,
-  LocateFixed,
-  LogIn,
-  MapPin,
-  Radio,
-  Users,
-} from "lucide-react";
+import { Check, Flame, LocateFixed, LogIn, Radio, Users } from "lucide-react";
 import ShowMap from "../components/ShowMap";
 import SideMenu from "../components/SideMenu";
 import TermsModal from "../components/TermsModal";
@@ -562,59 +554,83 @@ export default function MapView({
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          {/* Brand + Live Status Pill */}
-          <div className="pointer-events-auto flex items-center gap-2.5 rounded-full bg-white/95 backdrop-blur-md px-3.5 py-2 shadow-lg ring-1 ring-slate-900/5 max-w-full">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#00B14F] text-white shadow-sm">
-              <MapPin className="h-4 w-4" />
-            </span>
-
-            <div className="min-w-0 leading-tight">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-extrabold tracking-tight text-slate-900">
-                  e-JeePS
+          {/* Route-Badge Telemetry Pill */}
+          <div className="pointer-events-auto flex items-center gap-2.5 rounded-full bg-white/95 backdrop-blur-md pl-2 pr-4 py-1.5 shadow-lg ring-1 ring-slate-900/5 max-w-full">
+            {mode === "driver" ? (
+              <>
+                <span
+                  className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-2 text-xs font-extrabold tracking-tight text-white shadow-xs ring-2 ring-white [text-shadow:0_1px_1px_rgba(0,0,0,0.2)]"
+                  style={{
+                    backgroundColor: activeDriverRoute?.color_hex || "#00B14F",
+                  }}
+                >
+                  {activeDriverRoute?.code ?? "--"}
                 </span>
-                <span className="hidden sm:inline text-[11px] font-medium text-slate-400">
-                  · Iligan City
-                </span>
-              </div>
 
-              {mode === "commuter" ? (
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 truncate">
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      visibleJeepneys.length > 0
-                        ? "bg-[#00B14F] animate-pulse"
-                        : "bg-amber-400"
-                    }`}
-                  />
-                  <span className="truncate">
-                    {activeRouteIds.length === 0
-                      ? "Tap a route to track"
-                      : `${visibleJeepneys.length} live ${
-                          visibleJeepneys.length === 1 ? "jeepney" : "jeepneys"
-                        } · ${activeRouteIds.length} ${
-                          activeRouteIds.length === 1 ? "route" : "routes"
-                        }`}
-                  </span>
+                <div className="min-w-0 leading-tight">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        isDriverOnline
+                          ? "bg-[#00B14F] animate-pulse"
+                          : "bg-slate-400"
+                      }`}
+                    />
+                    <span
+                      className={`text-sm font-extrabold tracking-tight ${
+                        isDriverOnline ? "text-slate-900" : "text-slate-500"
+                      }`}
+                    >
+                      {isDriverOnline ? "Online" : "Offline"}
+                    </span>
+                  </div>
+
+                  <div className="text-[11px] font-medium text-slate-500 truncate">
+                    {visibleJeepneys.length} other{" "}
+                    {visibleJeepneys.length === 1 ? "jeep" : "jeeps"}
+                    {isDriverOnline ? ` · ${totalWaiting} waiting` : ""}
+                  </div>
                 </div>
-              ) : (
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 truncate">
+              </>
+            ) : (
+              <>
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                    activeRouteIds.length > 0
+                      ? visibleJeepneys.length > 0
+                        ? "bg-emerald-50"
+                        : "bg-amber-50"
+                      : "bg-slate-100"
+                  }`}
+                >
                   <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      isDriverOnline
-                        ? "bg-[#00B14F] animate-pulse"
+                    className={`h-2.5 w-2.5 rounded-full ${
+                      activeRouteIds.length > 0
+                        ? visibleJeepneys.length > 0
+                          ? "bg-[#00B14F] animate-pulse"
+                          : "bg-amber-400"
                         : "bg-slate-400"
                     }`}
                   />
-                  <span className="truncate">
-                    {activeDriverRoute ? `${activeDriverRoute.code} · ` : ""}
-                    {visibleJeepneys.length} other{" "}
-                    {visibleJeepneys.length === 1 ? "jeep" : "jeeps"} ·{" "}
-                    {isDriverOnline ? `${totalWaiting} waiting` : "Offline"}
-                  </span>
+                </span>
+
+                <div className="min-w-0 leading-tight">
+                  <div className="text-sm font-extrabold tracking-tight text-slate-900 truncate">
+                    {activeRouteIds.length === 0
+                      ? "Live Map"
+                      : `${visibleJeepneys.length} live ${
+                          visibleJeepneys.length === 1 ? "jeepney" : "jeepneys"
+                        }`}
+                  </div>
+
+                  <div className="text-[11px] font-medium text-slate-500 truncate">
+                    {activeRouteIds.length === 0
+                      ? "Tap a route to track"
+                      : `Tracking ${visibleRoutes.map((r) => r.code).join(", ")}`}
+                  </div>
                 </div>
-              )}
-            </div>
+              </>
+            )}
           </div>
 
           {/* Right Action Pill: Quick Driver Login or Driver Stats */}
