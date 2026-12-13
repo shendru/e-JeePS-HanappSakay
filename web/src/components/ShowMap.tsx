@@ -29,6 +29,13 @@ const ACTIVE_MAP_STYLE: string = MAPTILER_KEY
   ? `https://api.maptiler.com/maps/streets-v2-light/style.json?key=${MAPTILER_KEY}`
   : POSITRON_FALLBACK_STYLE;
 
+const MARKER_Z_INDEX = {
+  waitingCommuter: "10",
+  otherJeepney: "20",
+  destination: "30",
+  self: "40",
+} as const;
+
 interface ShowMapProps {
   mode: AppMode;
   visibleRoutes: RouteSummary[];
@@ -437,7 +444,11 @@ export default function ShowMap({
         if (!feat) return;
         const count = Number(feat.properties?.unique_commuters ?? 0);
         const cell = String(feat.properties?.h3_cell ?? "");
-        new maplibregl.Popup({ closeButton: false, offset: 8 })
+        new maplibregl.Popup({
+          closeButton: false,
+          offset: 8,
+          className: "z-50",
+        })
           .setLngLat(ev.lngLat)
           .setHTML(
             `<div class="text-xs font-bold">${count} unique waiting commuters</div>
@@ -641,11 +652,13 @@ export default function ShowMap({
 
         const el = document.createElement("div");
         el.className = "cursor-pointer select-none";
+        el.style.zIndex = MARKER_Z_INDEX.waitingCommuter;
         el.innerHTML = createWaitingCommuterHtml(overflow);
 
         const popup = new maplibregl.Popup({
           closeButton: false,
           offset: 28,
+          className: "z-50",
         }).setHTML(
           `<div class="text-xs font-bold">${cluster.count} waiting ${cluster.count === 1 ? "commuter" : "commuters"} nearby</div>
            <div class="text-[11px] text-gray-500">Anonymized roadside area</div>`,
@@ -674,6 +687,8 @@ export default function ShowMap({
     if (!currentFix) return;
 
     const el = document.createElement("div");
+    el.style.zIndex = MARKER_Z_INDEX.self;
+
     if (mode === "commuter") {
       el.className = "select-none";
       el.innerHTML = createCommuterSelfHtml();
@@ -690,6 +705,7 @@ export default function ShowMap({
       const popup = new maplibregl.Popup({
         closeButton: false,
         offset: 18,
+        className: "z-50",
       }).setHTML(
         `<div class="text-xs font-extrabold text-[#00B14F]">Your Jeepney</div>
          <div class="text-[11px] font-semibold text-slate-600">${
@@ -724,6 +740,7 @@ export default function ShowMap({
 
     const el = document.createElement("div");
     el.className = "select-none";
+    el.style.zIndex = MARKER_Z_INDEX.destination;
     el.innerHTML = createDestinationPinHtml();
     el.title = "Destination";
 
@@ -762,11 +779,13 @@ export default function ShowMap({
       if (!existing) {
         const el = document.createElement("div");
         el.className = "legacy-jeep-marker";
+        el.style.zIndex = MARKER_Z_INDEX.otherJeepney;
         el.innerHTML = createLegacyJeepneySvg(color);
 
         const popup = new maplibregl.Popup({
           closeButton: false,
           offset: 14,
+          className: "z-50",
         }).setHTML(
           `<div class="text-xs font-bold">${j.plate_number}</div>
            <div class="text-[11px] text-gray-500">${subtitle}</div>`,
