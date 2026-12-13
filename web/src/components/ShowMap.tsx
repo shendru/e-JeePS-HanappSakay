@@ -33,6 +33,7 @@ interface ShowMapProps {
   mode: AppMode;
   visibleRoutes: RouteSummary[];
   jeepneys: ActiveJeepney[];
+  currentDriverPlate?: string | null;
   routeColorById: Record<number, string>;
   waitingClusters: WaitingCluster[];
   heatmapCells: HeatmapCell[];
@@ -58,10 +59,10 @@ interface AnimatedJeepMarker {
 }
 
 /** Exact legacy front-facing jeepney SVG asset */
-function createLegacyJeepneySvg(fillColor: string): string {
+function createLegacyJeepneySvg(fillColor: string, size = 26): string {
   return `
-    <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24"
-      fill="${fillColor}" stroke="#ffffff" stroke-width="1.2"
+    <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24"
+      fill="${fillColor}" stroke="#ffffff" stroke-width="1.3"
       stroke-linecap="round" stroke-linejoin="round">
       <path d="M4 6 2 7" />
       <path d="M10 6h4" />
@@ -73,6 +74,21 @@ function createLegacyJeepneySvg(fillColor: string): string {
       <path d="M6 19v2" />
       <path d="M18 19v2" />
     </svg>
+  `;
+}
+
+/** Distinct marker markup so the driver can immediately spot their own jeepney */
+function createSelfJeepneyHtml(plateLabel?: string | null): string {
+  const badgeText = plateLabel?.trim() ? `YOU · ${plateLabel.trim()}` : "YOU";
+  return `
+    <div class="relative flex flex-col items-center">
+      <span class="mb-0.5 rounded-full bg-[#00B14F] px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white shadow-md ring-2 ring-white whitespace-nowrap">
+        ${badgeText}
+      </span>
+      <div class="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/20 ring-2 ring-[#00B14F]">
+        ${createLegacyJeepneySvg("#00B14F", 28)}
+      </div>
+    </div>
   `;
 }
 
@@ -98,6 +114,7 @@ export default function ShowMap({
   mode,
   visibleRoutes,
   jeepneys,
+  currentDriverPlate = null,
   routeColorById,
   waitingClusters,
   heatmapCells,
@@ -122,6 +139,7 @@ export default function ShowMap({
 
   const clusterMarkersRef = useRef<Marker[]>([]);
   const userMarkerRef = useRef<Marker | null>(null);
+  const userPopupRef = useRef<maplibregl.Popup | null>(null);
   const destMarkerRef = useRef<Marker | null>(null);
 
   useEffect(() => {
@@ -325,6 +343,8 @@ export default function ShowMap({
         m.remove();
       }
       clusterMarkersRef.current = [];
+      userPopupRef.current?.remove();
+      userPopupRef.current = null;
       userMarkerRef.current?.remove();
       destMarkerRef.current?.remove();
       map.remove();
@@ -471,11 +491,13 @@ export default function ShowMap({
     }
   }, [mode, waitingClusters]);
 
-  // 6. Render Current Position Marker (exact legacy 🧍 in Commuter mode; jeepney SVG in Driver mode)
+  // 6. Render Current Position Marker (exact legacy 🧍 in Commuter mode; highlighted YOU jeepney in Driver mode)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
+    userPopupRef.current?.remove();
+    userPopupRef.current = null;
     userMarkerRef.current?.remove();
     userMarkerRef.current = null;
 
@@ -491,8 +513,26 @@ export default function ShowMap({
         : "Your Location";
     } else {
       el.className = "legacy-jeep-marker";
-      el.innerHTML = createLegacyJeepneySvg("#22c55e");
-      el.title = "Your Jeepney";
+      el.innerHTML = createSelfJeepneyHtml(currentDriverPlate);
+      el.title = currentDriverPlate
+        ? `Your Jeepney (${currentDriverPlate})`
+        : "Your Jeepney";
+
+      const popup = new maplibregl.Popup({
+        closeButton: false,
+        offset: 18,
+      }).setHTML(
+        `<div class="text-xs font-extrabold text-[#00B14F]">Your Jeepney</div>
+         <div class="text-[11px] font-semibold text-slate-600">${
+           currentDriverPlate ? currentDriverPlate : "Active Unit"
+         } · ${Math.round(currentFix.speedKph)} km/h</div>`,
+      );
+      userPopupRef.current = popup;
+
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        popup.setLngLat([currentFix.lng, currentFix.lat]).addTo(map);
+      });
     }
 
     userMarkerRef.current = new maplibregl.Marker({
@@ -501,7 +541,7 @@ export default function ShowMap({
     })
       .setLngLat([currentFix.lng, currentFix.lat])
       .addTo(map);
-  }, [currentFix, mode]);
+  }, [currentFix, mode, currentDriverPlate]);
 
   // 7. Render Destination Marker (exact legacy 📍 pin)
   useEffect(() => {
@@ -544,6 +584,10 @@ export default function ShowMap({
 
     for (const j of jeepneys) {
       const color = routeColorById[j.route_id] || "#22c55e";
+      const subtitle =
+        mode === "driver"
+          ? `Same route · ${Math.round(j.speed_kph)} km/h`
+          : `${Math.round(j.speed_kph)} km/h`;
       const existing = jeepMarkers.get(j.driver_id);
 
       if (!existing) {
@@ -556,7 +600,7 @@ export default function ShowMap({
           offset: 14,
         }).setHTML(
           `<div class="text-xs font-bold">${j.plate_number}</div>
-           <div class="text-[11px] text-gray-500">${Math.round(j.speed_kph)} km/h</div>`,
+           <div class="text-[11px] text-gray-500">${subtitle}</div>`,
         );
 
         const marker = new maplibregl.Marker({ element: el, anchor: "center" })
@@ -593,7 +637,7 @@ export default function ShowMap({
           existing.speedKph = j.speed_kph;
           existing.marker.getPopup()?.setHTML(
             `<div class="text-xs font-bold">${j.plate_number}</div>
-               <div class="text-[11px] text-gray-500">${Math.round(j.speed_kph)} km/h</div>`,
+               <div class="text-[11px] text-gray-500">${subtitle}</div>`,
           );
         }
       }
@@ -624,7 +668,7 @@ export default function ShowMap({
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [jeepneys, routeColorById]);
+  }, [jeepneys, routeColorById, mode]);
 
   return (
     <div

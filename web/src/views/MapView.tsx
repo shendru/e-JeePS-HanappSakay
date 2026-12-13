@@ -176,16 +176,43 @@ export default function MapView({
     [routes, driverRouteId],
   );
 
-  // Combined active jeepneys across all toggled routes
+  // Combined active jeepneys: toggled routes in Commuter mode, or same-route fleet in Driver mode
   const visibleJeepneys = useMemo(() => {
-    if (mode !== "commuter") return [];
+    const routeIds =
+      mode === "commuter"
+        ? activeRouteIds
+        : mode === "driver" && driverRouteId != null
+          ? [driverRouteId]
+          : [];
+
+    const normalizedSelfPlate = driver?.plate_number?.trim().toUpperCase();
     const list: ActiveJeepney[] = [];
-    for (const id of activeRouteIds) {
+
+    for (const id of routeIds) {
       const group = jeepneysByRoute[id];
-      if (group) list.push(...group);
+      if (!group) continue;
+      for (const jeep of group) {
+        // Skip server echo of the driver's own plate while online so only the distinct self marker shows
+        if (
+          mode === "driver" &&
+          isDriverOnline &&
+          normalizedSelfPlate &&
+          jeep.plate_number.trim().toUpperCase() === normalizedSelfPlate
+        ) {
+          continue;
+        }
+        list.push(jeep);
+      }
     }
     return list;
-  }, [mode, activeRouteIds, jeepneysByRoute]);
+  }, [
+    mode,
+    activeRouteIds,
+    driverRouteId,
+    jeepneysByRoute,
+    driver,
+    isDriverOnline,
+  ]);
 
   const liveCountsByRoute = useMemo(() => {
     const counts: Record<number, number> = {};
@@ -204,20 +231,27 @@ export default function MapView({
     });
   };
 
-  // 1. Commuter Mode: Manage 1 WebSocket per toggled-ON route
+  // 1. Live Fleet WebSocket: subscribed routes in Commuter mode, or active route in Driver mode
   useEffect(() => {
     const sockets = commuterSocketsRef.current;
 
-    if (mode !== "commuter") {
+    const targetRouteIds =
+      mode === "commuter"
+        ? activeRouteIds
+        : mode === "driver" && driverRouteId != null
+          ? [driverRouteId]
+          : [];
+
+    if (targetRouteIds.length === 0) {
       for (const handle of sockets.values()) handle.close();
       sockets.clear();
       setJeepneysByRoute({});
       return;
     }
 
-    const desired = new Set(activeRouteIds);
+    const desired = new Set(targetRouteIds);
 
-    // Close subscriptions for toggled-OFF routes
+    // Close subscriptions for routes no longer needed
     for (const [routeId, handle] of sockets.entries()) {
       if (!desired.has(routeId)) {
         handle.close();
@@ -230,7 +264,7 @@ export default function MapView({
       }
     }
 
-    // Open subscriptions for newly toggled-ON routes
+    // Open subscriptions for newly active routes
     for (const routeId of desired) {
       if (!sockets.has(routeId)) {
         const handle = subscribeCommuterRoute(routeId, {
@@ -244,9 +278,9 @@ export default function MapView({
         sockets.set(routeId, handle);
       }
     }
-  }, [mode, activeRouteIds]);
+  }, [mode, activeRouteIds, driverRouteId]);
 
-  // Close all commuter sockets on unmount
+  // Close all route fleet sockets on unmount
   useEffect(() => {
     const sockets = commuterSocketsRef.current;
     return () => {
@@ -468,6 +502,9 @@ export default function MapView({
           mode={mode}
           visibleRoutes={visibleRoutes}
           jeepneys={visibleJeepneys}
+          currentDriverPlate={
+            mode === "driver" ? (driver?.plate_number ?? null) : null
+          }
           routeColorById={routeColorById}
           waitingClusters={
             mode === "driver" && isDriverOnline ? waitingClusters : []
@@ -534,6 +571,8 @@ export default function MapView({
                   />
                   <span className="truncate">
                     {activeDriverRoute ? `${activeDriverRoute.code} · ` : ""}
+                    {visibleJeepneys.length} other{" "}
+                    {visibleJeepneys.length === 1 ? "jeep" : "jeeps"} ·{" "}
                     {isDriverOnline ? `${totalWaiting} waiting` : "Offline"}
                   </span>
                 </div>
