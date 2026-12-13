@@ -62,8 +62,6 @@ interface SideMenuProps {
   onToggleDriverOnline: () => void;
   driverWsStatus: ConnectionStatus;
   totalWaiting: number;
-  useSimulatedDrive: boolean;
-  onToggleSimulatedDrive: () => void;
   wakeLockActive: boolean;
   driverNotice: string | null;
   // Heatmap controls (slider panel lives in MapView.tsx)
@@ -100,8 +98,6 @@ export default function SideMenu({
   onToggleDriverOnline,
   driverWsStatus,
   totalWaiting,
-  useSimulatedDrive,
-  onToggleSimulatedDrive,
   wakeLockActive,
   driverNotice,
   showHeatmap,
@@ -803,27 +799,6 @@ export default function SideMenu({
                   {driverNotice}
                 </div>
               )}
-
-              {/* Desktop Route Drive Simulator Switch */}
-              <label className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-3.5 ring-1 ring-slate-200/80 cursor-pointer">
-                <div>
-                  <div className="text-xs font-bold text-slate-900">
-                    Simulate Route Drive
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    Test GPS telemetry on desktop
-                  </div>
-                </div>
-                <div className="relative inline-flex items-center shrink-0">
-                  <input
-                    type="checkbox"
-                    checked={useSimulatedDrive}
-                    onChange={onToggleSimulatedDrive}
-                    className="sr-only peer"
-                  />
-                  <div className="h-6 w-11 rounded-full bg-slate-300 peer-checked:bg-[#00B14F] transition after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-all peer-checked:after:translate-x-full" />
-                </div>
-              </label>
 
               {/* Single Demand Heatmap Action Button (Opens Floating Slider Overlay on Map) */}
               <button

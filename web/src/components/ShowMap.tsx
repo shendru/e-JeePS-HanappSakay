@@ -78,8 +78,7 @@ function createLegacyJeepneySvg(fillColor: string, size = 26): string {
 }
 
 /** Distinct marker markup so the driver can immediately spot their own jeepney */
-function createSelfJeepneyHtml(plateLabel?: string | null): string {
-  // const badgeText = plateLabel?.trim() ? `YOU · ${plateLabel.trim()}` : "YOU";
+function createSelfJeepneyHtml(): string {
   return `
     <div class="relative flex flex-col items-center">
       <span class="mb-0.5 rounded-full bg-[#00B14F] px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white shadow-md ring-2 ring-white whitespace-nowrap">
@@ -683,7 +682,7 @@ export default function ShowMap({
         : "Your Location";
     } else {
       el.className = "legacy-jeep-marker";
-      el.innerHTML = createSelfJeepneyHtml(currentDriverPlate);
+      el.innerHTML = createSelfJeepneyHtml();
       el.title = currentDriverPlate
         ? `Your Jeepney (${currentDriverPlate})`
         : "Your Jeepney";

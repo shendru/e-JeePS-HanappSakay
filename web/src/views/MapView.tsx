@@ -7,7 +7,6 @@ import {
   MapPin,
   Radio,
   Users,
-  X,
 } from "lucide-react";
 import ShowMap from "../components/ShowMap";
 import SideMenu from "../components/SideMenu";
@@ -16,7 +15,6 @@ import { getShortestRoute } from "../services/directions";
 import {
   createBrowserLocationService,
   createIliganDemoLocationService,
-  createRouteDriveSimulatorService,
 } from "../services/locationService";
 import type { GeoFix } from "../services/locationService";
 import {
@@ -129,7 +127,6 @@ export default function MapView({
     driver?.assigned_route_id ?? routes[0]?.id ?? null,
   );
   const [isDriverOnline, setIsDriverOnline] = useState(false);
-  const [useSimulatedDrive, setUseSimulatedDrive] = useState(true);
   const [driverWsStatus, setDriverWsStatus] =
     useState<ConnectionStatus>("disconnected");
   const [driverFix, setDriverFix] = useState<GeoFix | null>(null);
@@ -139,12 +136,13 @@ export default function MapView({
   const [wakeLockActive, setWakeLockActive] = useState(false);
 
   const initialTime = useRef(getDefaultManilaDayHour());
-  const [showHeatmap, setShowHeatmap] = useState(false);
   const [heatmapPanelOpen, setHeatmapPanelOpen] = useState(false);
   const [heatmapDay, setHeatmapDay] = useState(initialTime.current.day);
   const [heatmapHour, setHeatmapHour] = useState(initialTime.current.hour);
   const [heatmapCells, setHeatmapCells] = useState<HeatmapCell[]>([]);
   const [heatmapLoading, setHeatmapLoading] = useState(false);
+
+  const showHeatmap = mode === "driver";
 
   const sessionIdRef = useRef(getOrCreateEphemeralSessionId());
   const commuterFixRef = useRef<GeoFix | null>(null);
@@ -156,12 +154,29 @@ export default function MapView({
     commuterFixRef.current = commuterFix;
   }, [commuterFix]);
 
-  // Close heatmap controls when leaving Driver mode
+  // Reset heatmap slider and snap to current time when switching roles
   useEffect(() => {
-    if (mode !== "driver") {
-      setHeatmapPanelOpen(false);
+    setHeatmapPanelOpen(false);
+    if (mode === "driver") {
+      const current = getDefaultManilaDayHour();
+      setHeatmapDay(current.day);
+      setHeatmapHour(current.hour);
     }
   }, [mode]);
+
+  // Keep the driver heatmap synced to the current Manila hour while the slider is closed
+  useEffect(() => {
+    if (mode !== "driver" || heatmapPanelOpen) return;
+
+    const syncToCurrentTime = () => {
+      const current = getDefaultManilaDayHour();
+      setHeatmapDay((prev) => (prev === current.day ? prev : current.day));
+      setHeatmapHour((prev) => (prev === current.hour ? prev : current.hour));
+    };
+
+    const interval = window.setInterval(syncToCurrentTime, 60_000);
+    return () => window.clearInterval(interval);
+  }, [mode, heatmapPanelOpen]);
 
   // Sync default driver route once routes/driver load
   useEffect(() => {
@@ -210,7 +225,6 @@ export default function MapView({
       const group = jeepneysByRoute[id];
       if (!group) continue;
       for (const jeep of group) {
-        // Skip server echo of the driver's own plate while online so only the distinct self marker shows
         if (
           mode === "driver" &&
           isDriverOnline &&
@@ -249,22 +263,23 @@ export default function MapView({
     });
   };
 
-  // Opens the Demand Heatmap & its floating slider card (collapsing mobile bottom sheet for full map view)
+  // Close the slider and restore the current Manila day/hour and its heatmap
+  const handleDoneHeatmap = () => {
+    const current = getDefaultManilaDayHour();
+    setHeatmapDay(current.day);
+    setHeatmapHour(current.hour);
+    setHeatmapPanelOpen(false);
+  };
+
+  // Opens the Demand Heatmap slider overlay (or closes & resets to current time if already open)
   const handleToggleHeatmapButton = () => {
-    if (!showHeatmap) {
-      setShowHeatmap(true);
-      setHeatmapPanelOpen(true);
-      if (typeof window !== "undefined" && window.innerWidth < 768) {
-        setSideMenuOpen(false);
-      }
-    } else if (!heatmapPanelOpen) {
+    if (!heatmapPanelOpen) {
       setHeatmapPanelOpen(true);
       if (typeof window !== "undefined" && window.innerWidth < 768) {
         setSideMenuOpen(false);
       }
     } else {
-      setHeatmapPanelOpen(false);
-      setShowHeatmap(false);
+      handleDoneHeatmap();
     }
   };
 
@@ -288,7 +303,6 @@ export default function MapView({
 
     const desired = new Set(targetRouteIds);
 
-    // Close subscriptions for routes no longer needed
     for (const [routeId, handle] of sockets.entries()) {
       if (!desired.has(routeId)) {
         handle.close();
@@ -301,7 +315,6 @@ export default function MapView({
       }
     }
 
-    // Open subscriptions for newly active routes
     for (const routeId of desired) {
       if (!sockets.has(routeId)) {
         const handle = subscribeCommuterRoute(routeId, {
@@ -317,7 +330,6 @@ export default function MapView({
     }
   }, [mode, activeRouteIds, driverRouteId]);
 
-  // Close all route fleet sockets on unmount
   useEffect(() => {
     const sockets = commuterSocketsRef.current;
     return () => {
@@ -426,9 +438,6 @@ export default function MapView({
       return;
     }
 
-    const activeRoute = routes.find((r) => r.id === driverRouteId);
-    if (!activeRoute) return;
-
     setDriverNotice(null);
     void wakeLockRef.current.enable().then(setWakeLockActive);
 
@@ -442,10 +451,7 @@ export default function MapView({
     });
     driverSocketRef.current = wsHandle;
 
-    const locService = useSimulatedDrive
-      ? createRouteDriveSimulatorService(activeRoute.geometry, 3000)
-      : createBrowserLocationService();
-
+    const locService = createBrowserLocationService();
     const stopWatch = locService.watchPosition({
       onFix: (fix) => {
         setDriverFix(fix);
@@ -459,7 +465,7 @@ export default function MapView({
         });
       },
       onError: (_reason, msg) => {
-        setDriverNotice(`${msg} Enable "Simulate Route Drive" to test.`);
+        setDriverNotice(msg);
       },
     });
 
@@ -470,14 +476,7 @@ export default function MapView({
       void wakeLockRef.current.disable();
       setWakeLockActive(false);
     };
-  }, [
-    mode,
-    isDriverOnline,
-    driverToken,
-    driverRouteId,
-    useSimulatedDrive,
-    routes,
-  ]);
+  }, [mode, isDriverOnline, driverToken, driverRouteId]);
 
   // 6. Driver Mode: Historical Demand Heatmap Query
   useEffect(() => {
@@ -510,8 +509,6 @@ export default function MapView({
   }, [mode, showHeatmap, driverToken, driverRouteId, heatmapDay, heatmapHour]);
 
   const handleMapTap = () => {
-    // On mobile viewports, tapping the map collapses the bottom sheet cleanly;
-    // keep the floating heatmap slider open so drivers can tap heatmap circles.
     if (typeof window !== "undefined" && window.innerWidth < 768) {
       setSideMenuOpen(false);
     }
@@ -549,8 +546,8 @@ export default function MapView({
           waitingClusters={
             mode === "driver" && isDriverOnline ? waitingClusters : []
           }
-          heatmapCells={mode === "driver" && showHeatmap ? heatmapCells : []}
-          showHeatmap={mode === "driver" && showHeatmap}
+          heatmapCells={showHeatmap ? heatmapCells : []}
+          showHeatmap={showHeatmap}
           currentFix={mode === "commuter" ? commuterFix : driverFix}
           destination={mode === "commuter" ? destination : null}
           shortestPathCoords={mode === "commuter" ? shortestPathCoords : null}
@@ -558,7 +555,7 @@ export default function MapView({
         />
       </div>
 
-      {/* Grab / JoyRide Style Floating Top Bar (Mobile App Header + Desktop Web Live Pill) */}
+      {/* Grab / JoyRide Style Floating Top Bar */}
       <header
         className={`pointer-events-none absolute top-3 left-3 right-14 z-30 flex flex-col gap-2.5 transition-all duration-300 md:top-4 md:right-16 ${
           sideMenuOpen ? "md:left-[412px]" : "md:left-16"
@@ -723,18 +720,12 @@ export default function MapView({
               <button
                 type="button"
                 onClick={handleToggleHeatmapButton}
-                title="Open Demand Heatmap Controls"
-                className={`pointer-events-auto flex h-11 items-center gap-2 rounded-full px-3.5 text-xs font-bold shadow-lg transition cursor-pointer ${
-                  showHeatmap
-                    ? "bg-orange-500 text-white ring-2 ring-white hover:bg-orange-600"
-                    : "bg-white/95 text-slate-700 ring-1 ring-slate-900/5 hover:bg-orange-50 hover:text-orange-600"
-                }`}
+                title="Adjust Demand Heatmap Time"
+                className="pointer-events-auto flex h-11 items-center gap-2 rounded-full bg-orange-500 px-3.5 text-xs font-bold text-white shadow-lg ring-2 ring-white hover:bg-orange-600 transition cursor-pointer"
               >
                 <Flame className="h-4 w-4" />
                 <span>
-                  {showHeatmap
-                    ? `${DAY_LABELS[heatmapDay]} · ${formatHourLabel(heatmapHour)}`
-                    : "Heatmap"}
+                  {DAY_LABELS[heatmapDay]} · {formatHourLabel(heatmapHour)}
                 </span>
               </button>
             )}
@@ -756,13 +747,12 @@ export default function MapView({
         )}
       </div>
 
-      {/* Floating Demand Heatmap Time-Slider Overlay (Clear Map View While Sliding) */}
+      {/* Floating Demand Heatmap Time-Slider Overlay */}
       {isHeatmapSliderVisible && (
         <section
           aria-label="Demand Heatmap Time Controls"
           className="fixed bottom-3 left-3 right-3 z-50 rounded-2xl bg-white/95 backdrop-blur-md p-3.5 shadow-2xl ring-1 ring-slate-900/10 md:bottom-6 md:left-auto md:right-4 md:w-[360px] lg:w-[380px]"
         >
-          {/* Header Row */}
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <div className="flex items-center gap-2 min-w-0">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 ring-1 ring-orange-200/80">
@@ -787,31 +777,17 @@ export default function MapView({
               </div>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={() => setHeatmapPanelOpen(false)}
-                title="Hide controls & keep heatmap on map"
-                className="flex h-8 items-center gap-1 rounded-lg bg-emerald-50 px-2.5 text-[11px] font-bold text-[#00B14F] ring-1 ring-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
-              >
-                <Check className="h-3.5 w-3.5" />
-                <span>Done</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setHeatmapPanelOpen(false);
-                  setShowHeatmap(false);
-                }}
-                title="Turn off Demand Heatmap"
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 hover:bg-red-50 hover:text-red-600 transition cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleDoneHeatmap}
+              title="Close controls and return to current time heatmap"
+              className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2.5 text-[11px] font-bold text-[#00B14F] ring-1 ring-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>Done</span>
+            </button>
           </div>
 
-          {/* Compact 7-Day Selector */}
           <div className="grid grid-cols-7 gap-1 mb-3">
             {DAY_LABELS.map((label, dayIndex) => {
               const active = heatmapDay === dayIndex;
@@ -832,7 +808,6 @@ export default function MapView({
             })}
           </div>
 
-          {/* 24-Hour Time Scrubber */}
           <div>
             <input
               type="range"
@@ -855,7 +830,7 @@ export default function MapView({
         </section>
       )}
 
-      {/* Responsive Control Surface (Desktop Floating Card / Mobile Bottom Sheet via SideMenu) */}
+      {/* Responsive Control Surface (Desktop Floating Card / Mobile Bottom Sheet) */}
       <SideMenu
         mode={mode}
         isOpen={sideMenuOpen}
@@ -867,7 +842,7 @@ export default function MapView({
               typeof window !== "undefined" &&
               window.innerWidth < 768
             ) {
-              setHeatmapPanelOpen(false);
+              handleDoneHeatmap();
             }
             return next;
           })
@@ -888,8 +863,6 @@ export default function MapView({
         onToggleDriverOnline={() => setIsDriverOnline((v) => !v)}
         driverWsStatus={driverWsStatus}
         totalWaiting={totalWaiting}
-        useSimulatedDrive={useSimulatedDrive}
-        onToggleSimulatedDrive={() => setUseSimulatedDrive((v) => !v)}
         wakeLockActive={wakeLockActive}
         driverNotice={driverNotice}
         showHeatmap={showHeatmap}
@@ -904,7 +877,6 @@ export default function MapView({
         onLogout={() => {
           setIsDriverOnline(false);
           setHeatmapPanelOpen(false);
-          setShowHeatmap(false);
           onLogout();
         }}
       />
