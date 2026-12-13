@@ -13,6 +13,7 @@ import {
   Navigation,
   Power,
   Search,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import PUVRoutes from "./PUVRoutes";
@@ -57,13 +58,13 @@ interface SideMenuProps {
   onToggleSimulatedDrive: () => void;
   wakeLockActive: boolean;
   driverNotice: string | null;
-  // Heatmap controls
+  // Heatmap controls (slider panel lives in MapView.tsx)
   showHeatmap: boolean;
   onToggleHeatmap: () => void;
   heatmapDay: number;
-  onChangeHeatmapDay: (day: number) => void;
+  onChangeHeatmapDay?: (day: number) => void;
   heatmapHour: number;
-  onChangeHeatmapHour: (hour: number) => void;
+  onChangeHeatmapHour?: (hour: number) => void;
   heatmapLoading: boolean;
   heatmapCellCount: number;
   // Auth navigation
@@ -98,9 +99,7 @@ export default function SideMenu({
   showHeatmap,
   onToggleHeatmap,
   heatmapDay,
-  onChangeHeatmapDay,
   heatmapHour,
-  onChangeHeatmapHour,
   heatmapLoading,
   heatmapCellCount,
   onOpenAuth,
@@ -228,7 +227,7 @@ export default function SideMenu({
                     </div>
                     <div className="text-[11px] font-medium text-slate-500 truncate">
                       {isDriverOnline
-                        ? "Online · Tap for route & heatmap controls"
+                        ? "Online · Tap for route & drive controls"
                         : "Offline · Tap to start driving"}
                     </div>
                   </div>
@@ -482,7 +481,7 @@ export default function SideMenu({
                   }`}
                 >
                   <Power className="h-4 w-4" />
-                  {isDriverOnline ? "Go Offline" : "Start Driving"}
+                  {isDriverOnline ? "Stop Driving" : "Start Driving"}
                 </button>
               </section>
 
@@ -560,97 +559,55 @@ export default function SideMenu({
                 </div>
               </label>
 
-              {/* Historical Demand Heatmap Controls */}
-              <section className="rounded-2xl bg-slate-50 p-3.5 ring-1 ring-slate-200/80 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
-                      <Flame className="h-4 w-4" />
-                    </span>
-                    <span>Demand Heatmap</span>
+              {/* Single Demand Heatmap Action Button (Opens Floating Slider Overlay on Map) */}
+              <button
+                type="button"
+                onClick={onToggleHeatmap}
+                className={`flex w-full items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition cursor-pointer ${
+                  showHeatmap
+                    ? "bg-orange-50 ring-1 ring-orange-300 hover:bg-orange-100/80"
+                    : "bg-slate-50 ring-1 ring-slate-200/80 hover:bg-orange-50/60 hover:ring-orange-200"
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
+                      showHeatmap
+                        ? "bg-orange-500 text-white shadow-sm"
+                        : "bg-orange-100 text-orange-600"
+                    }`}
+                  >
+                    <Flame className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-slate-900">
+                      Demand Heatmap
+                    </div>
+                    <div className="text-[11px] font-medium text-slate-500 truncate">
+                      {showHeatmap
+                        ? `${DAY_LABELS[heatmapDay]} · ${formatHour(heatmapHour)} · ${
+                            heatmapLoading
+                              ? "Loading..."
+                              : `${heatmapCellCount} ${
+                                  heatmapCellCount === 1 ? "zone" : "zones"
+                                }`
+                          }`
+                        : "View peak waiting zones by day & hour"}
+                    </div>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={showHeatmap}
-                      onChange={onToggleHeatmap}
-                      className="sr-only peer"
-                    />
-                    <div className="h-6 w-11 rounded-full bg-slate-300 peer-checked:bg-orange-500 transition after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-all peer-checked:after:translate-x-full" />
-                  </label>
                 </div>
 
-                {showHeatmap && (
-                  <div className="space-y-3 rounded-xl bg-white p-3 ring-1 ring-slate-200/70">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-orange-600">
-                        {DAY_LABELS[heatmapDay]} · {formatHour(heatmapHour)}
-                      </span>
-                      <span className="font-medium text-slate-400">
-                        {heatmapLoading
-                          ? "Loading..."
-                          : `${heatmapCellCount} zones`}
-                      </span>
-                    </div>
-
-                    {/* Day Pills */}
-                    <div className="grid grid-cols-7 gap-1">
-                      {DAY_LABELS.map((day, idx) => (
-                        <button
-                          key={day}
-                          type="button"
-                          onClick={() => onChangeHeatmapDay(idx)}
-                          className={`rounded-lg py-1.5 text-[10px] font-bold transition cursor-pointer ${
-                            heatmapDay === idx
-                              ? "bg-orange-500 text-white shadow-sm"
-                              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                          }`}
-                        >
-                          {day}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Hour Scrubber */}
-                    <div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={23}
-                        step={1}
-                        value={heatmapHour}
-                        onChange={(e) =>
-                          onChangeHeatmapHour(Number(e.target.value))
-                        }
-                        className="ejeeps-slider w-full cursor-pointer"
-                      />
-                      <div className="mt-1.5 flex justify-between gap-1">
-                        <button
-                          type="button"
-                          onClick={() => onChangeHeatmapHour(7)}
-                          className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-700 hover:bg-orange-100 transition cursor-pointer"
-                        >
-                          7 AM Rush
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onChangeHeatmapHour(12)}
-                          className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-200 transition cursor-pointer"
-                        >
-                          12 PM
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onChangeHeatmapHour(17)}
-                          className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-700 hover:bg-orange-100 transition cursor-pointer"
-                        >
-                          5 PM Rush
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </section>
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                    showHeatmap
+                      ? "bg-orange-500 text-white"
+                      : "bg-white text-slate-700 ring-1 ring-slate-200"
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3 w-3" />
+                  <span>{showHeatmap ? "Adjust" : "Open"}</span>
+                </span>
+              </button>
             </div>
           )}
         </div>
