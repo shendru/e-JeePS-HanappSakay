@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Flame, LocateFixed, LogIn, Radio, Users } from "lucide-react";
+import {
+  Check,
+  Flame,
+  // LocateFixed,
+  LogIn,
+  Radio,
+  Users,
+} from "lucide-react";
 import ShowMap from "../components/ShowMap";
 import SideMenu from "../components/SideMenu";
 import TermsModal from "../components/TermsModal";
@@ -105,7 +112,9 @@ export default function MapView({
     }
   });
   const [commuterFix, setCommuterFix] = useState<GeoFix | null>(null);
-  const [useDemoGps, setUseDemoGps] = useState(false);
+  // Demo Iligan GPS always ON for commuters
+  const [useDemoGps] = useState(true);
+  // const [useDemoGps, setUseDemoGps] = useState(true);
   const [commuterStatusText, setCommuterStatusText] = useState(
     "Select a route to track live jeepneys",
   );
@@ -343,7 +352,7 @@ export default function MapView({
         setCommuterFix(fix);
       },
       onError: (_reason, msg) => {
-        setCommuterStatusText(`${msg} Tap Demo GPS to simulate.`);
+        setCommuterStatusText(msg);
       },
     });
 
@@ -712,12 +721,15 @@ export default function MapView({
             : "bottom-28 md:bottom-6"
         }`}
       >
-        {mode === "commuter" ? (
+        {mode ===
+        "commuter" ? /* Demo Iligan GPS is always ON — toggle button commented out
           <button
             type="button"
             onClick={() => setUseDemoGps((v) => !v)}
             title={
-              useDemoGps ? "Demo Iligan GPS is ON" : "Switch to Demo Iligan GPS"
+              useDemoGps
+                ? "Demo Iligan GPS is ON"
+                : "Switch to Demo Iligan GPS"
             }
             className={`pointer-events-auto flex h-11 items-center gap-2 rounded-full px-3.5 text-xs font-bold shadow-lg transition cursor-pointer ${
               useDemoGps
@@ -730,7 +742,8 @@ export default function MapView({
               {useDemoGps ? "Demo GPS ON" : "Demo GPS"}
             </span>
           </button>
-        ) : (
+          */
+        null : (
           <>
             {!isHeatmapSliderVisible && (
               <button
@@ -870,8 +883,8 @@ export default function MapView({
         destination={destination}
         onSetDestination={setDestination}
         commuterStatusText={commuterStatusText}
-        useDemoGps={useDemoGps}
-        onToggleDemoGps={() => setUseDemoGps((v) => !v)}
+        // useDemoGps={useDemoGps}
+        // onToggleDemoGps={() => setUseDemoGps((v) => !v)}
         driver={driver}
         driverRouteId={driverRouteId}
         onChangeDriverRoute={setDriverRouteId}

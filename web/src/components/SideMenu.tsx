@@ -6,7 +6,7 @@ import {
   ChevronUp,
   Flame,
   Loader2,
-  LocateFixed,
+  // LocateFixed,
   LogIn,
   LogOut,
   MapPin,
@@ -52,8 +52,8 @@ interface SideMenuProps {
   destination: [number, number] | null;
   onSetDestination: (coords: [number, number] | null) => void;
   commuterStatusText: string;
-  useDemoGps: boolean;
-  onToggleDemoGps: () => void;
+  // useDemoGps: boolean;
+  // onToggleDemoGps: () => void;
   // Driver controls
   driver: DriverProfile | null;
   driverRouteId: number | null;
@@ -89,8 +89,8 @@ export default function SideMenu({
   destination,
   onSetDestination,
   commuterStatusText,
-  useDemoGps,
-  onToggleDemoGps,
+  // useDemoGps,
+  // onToggleDemoGps,
   driver,
   driverRouteId,
   onChangeDriverRoute,
@@ -685,12 +685,13 @@ export default function SideMenu({
                 </div>
               </section>
 
-              {/* Anonymous GPS Status & Demo Toggle */}
+              {/* Anonymous GPS Status (Demo Iligan GPS always ON) */}
               <section className="rounded-2xl bg-slate-50 p-3.5 ring-1 ring-slate-200/80 space-y-2.5">
                 <div className="flex items-start gap-2 text-xs font-medium text-slate-600">
                   <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#00B14F]" />
                   <span>{commuterStatusText}</span>
                 </div>
+                {/* Demo Iligan GPS is always ON — toggle button commented out
                 <button
                   type="button"
                   onClick={onToggleDemoGps}
@@ -703,6 +704,7 @@ export default function SideMenu({
                   <LocateFixed className="h-3.5 w-3.5" />
                   {useDemoGps ? "Demo Iligan GPS: ON" : "Use Demo Iligan GPS"}
                 </button>
+                */}
               </section>
             </>
           ) : (
