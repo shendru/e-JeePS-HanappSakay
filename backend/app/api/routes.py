@@ -1,12 +1,12 @@
-"""Public routes endpoint returning PostGIS geometries + live active jeepney counts."""
+"""Public routes endpoint returning PostGIS geometries + TTL-accurate active jeepney counts."""
 
 import json
 
 from fastapi import APIRouter, HTTPException
 
 from app.core.database import get_db_pool
-from app.core.redis_client import get_redis
 from app.schemas.contracts import GeoJSONLineString, RouteListResponse, RouteSummary
+from app.services.hot_path import count_active_jeepneys
 
 router = APIRouter(prefix="/api/v1/routes", tags=["routes"])
 
@@ -14,7 +14,6 @@ router = APIRouter(prefix="/api/v1/routes", tags=["routes"])
 @router.get("", response_model=RouteListResponse)
 async def list_routes() -> RouteListResponse:
     pool = get_db_pool()
-    redis = get_redis()
 
     rows = await pool.fetch(
         """
@@ -34,8 +33,7 @@ async def list_routes() -> RouteListResponse:
     items: list[RouteSummary] = []
     for row in rows:
         route_id = row["id"]
-        # Live jeepney count from Redis geospatial set (0 until Phase 2 drivers connect)
-        active_count = await redis.zcard(f"route:{route_id}:jeepneys")
+        active_count = await count_active_jeepneys(route_id)
         geom_dict = json.loads(row["geojson"])
         items.append(
             RouteSummary(
@@ -43,7 +41,7 @@ async def list_routes() -> RouteListResponse:
                 code=row["code"],
                 name=row["name"],
                 color_hex=row["color_hex"],
-                active_jeepneys=int(active_count or 0),
+                active_jeepneys=active_count,
                 length_km=float(row["length_km"]) if row["length_km"] is not None else None,
                 geometry=GeoJSONLineString(**geom_dict),
             )
@@ -55,7 +53,6 @@ async def list_routes() -> RouteListResponse:
 @router.get("/{route_id}", response_model=RouteSummary)
 async def get_route(route_id: int) -> RouteSummary:
     pool = get_db_pool()
-    redis = get_redis()
 
     row = await pool.fetchrow(
         """
@@ -74,14 +71,14 @@ async def get_route(route_id: int) -> RouteSummary:
     if row is None:
         raise HTTPException(status_code=404, detail="Route not found.")
 
-    active_count = await redis.zcard(f"route:{route_id}:jeepneys")
+    active_count = await count_active_jeepneys(route_id)
     geom_dict = json.loads(row["geojson"])
     return RouteSummary(
         id=row["id"],
         code=row["code"],
         name=row["name"],
         color_hex=row["color_hex"],
-        active_jeepneys=int(active_count or 0),
+        active_jeepneys=active_count,
         length_km=float(row["length_km"]) if row["length_km"] is not None else None,
         geometry=GeoJSONLineString(**geom_dict),
     )

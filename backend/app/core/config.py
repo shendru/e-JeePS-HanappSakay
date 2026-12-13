@@ -20,6 +20,7 @@ class Settings(BaseSettings):
 
     APP_NAME: str = "e-JeePS API"
     APP_ENV: Literal["production", "simulation", "development"] = "simulation"
+    APP_TIMEZONE: str = "Asia/Manila"
 
     DATABASE_URL: str = (
         "postgresql+asyncpg://jeepney_user:change_me_local@localhost:5432/jeepney_db"
@@ -42,6 +43,14 @@ class Settings(BaseSettings):
     COMMUTER_TTL_SECONDS: int = 90
     H3_RESOLUTION: int = 9
     MAX_WAITING_SPEED_KPH: float = 10.0
+
+    # WebSocket & cold-path worker intervals
+    WS_COMMUTER_PUSH_SECONDS: float = 2.0
+    WS_DRIVER_CLUSTER_PUSH_SECONDS: float = 3.0
+    PING_FLUSH_INTERVAL_SECONDS: float = 5.0
+    PING_BATCH_SIZE: int = 250
+    PING_STREAM_KEY: str = "stream:commuter_pings"
+    PING_CONSUMER_GROUP: str = "cg:cold_path"
 
     # CORS origins (comma-separated in .env if needed)
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
