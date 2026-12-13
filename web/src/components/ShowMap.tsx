@@ -1,0 +1,635 @@
+import { useEffect, useRef } from "react";
+import * as maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import type { GeoJSONSource, MapLayerMouseEvent, Marker } from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import type {
+  ActiveJeepney,
+  AppMode,
+  HeatmapCell,
+  RouteSummary,
+  WaitingCluster,
+} from "../types/transit";
+import type { GeoFix } from "../services/locationService";
+
+maplibregl.setWorkerUrl(workerUrl);
+
+const MAPTILER_KEY = (
+  import.meta.env.VITE_MAPTILER_KEY as string | undefined
+)?.trim();
+
+// Keyless CARTO Positron vector fallback (minimalist grey-white look)
+const POSITRON_FALLBACK_STYLE =
+  "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
+
+// Minimalist light-grey styles with your existing MapTiler key:
+// - "streets-v2-light" -> clean grey-white with crisp street names & major landmarks
+// - "dataviz-v4-light" -> ultra-clean pale grey/white background behind routes & heatmaps
+const ACTIVE_MAP_STYLE: string = MAPTILER_KEY
+  ? `https://api.maptiler.com/maps/streets-v2-light/style.json?key=${MAPTILER_KEY}`
+  : POSITRON_FALLBACK_STYLE;
+
+interface ShowMapProps {
+  mode: AppMode;
+  visibleRoutes: RouteSummary[];
+  jeepneys: ActiveJeepney[];
+  routeColorById: Record<number, string>;
+  waitingClusters: WaitingCluster[];
+  heatmapCells: HeatmapCell[];
+  showHeatmap: boolean;
+  currentFix: GeoFix | null;
+  destination: [number, number] | null;
+  shortestPathCoords: [number, number][] | null;
+  onMapTap: () => void;
+}
+
+interface AnimatedJeepMarker {
+  marker: Marker;
+  svgPathWrapper: HTMLDivElement;
+  fromLat: number;
+  fromLng: number;
+  toLat: number;
+  toLng: number;
+  startTime: number;
+  durationMs: number;
+  plate: string;
+  speedKph: number;
+  color: string;
+}
+
+/** Exact legacy front-facing jeepney SVG asset */
+function createLegacyJeepneySvg(fillColor: string): string {
+  return `
+    <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24"
+      fill="${fillColor}" stroke="#ffffff" stroke-width="1.2"
+      stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 6 2 7" />
+      <path d="M10 6h4" />
+      <path d="M22 7l-2-1" />
+      <rect width="16" height="16" x="4" y="3" rx="2" />
+      <path d="M4 11h16" />
+      <path d="M8 15h.01" />
+      <path d="M16 15h.01" />
+      <path d="M6 19v2" />
+      <path d="M18 19v2" />
+    </svg>
+  `;
+}
+
+/** Generate a smooth circular GeoJSON polygon (radius in meters) matching legacy turf.circle orange heatmaps */
+function createCirclePolygon(
+  lng: number,
+  lat: number,
+  radiusMeters: number,
+  steps = 40,
+): [number, number][] {
+  const ring: [number, number][] = [];
+  const dLat = radiusMeters / 111_320;
+  const dLng =
+    radiusMeters / (111_320 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  for (let i = 0; i <= steps; i++) {
+    const theta = (i / steps) * 2 * Math.PI;
+    ring.push([lng + dLng * Math.cos(theta), lat + dLat * Math.sin(theta)]);
+  }
+  return ring;
+}
+
+export default function ShowMap({
+  mode,
+  visibleRoutes,
+  jeepneys,
+  routeColorById,
+  waitingClusters,
+  heatmapCells,
+  showHeatmap,
+  currentFix,
+  destination,
+  shortestPathCoords,
+  onMapTap,
+}: ShowMapProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const mapReadyRef = useRef(false);
+  const onMapTapRef = useRef(onMapTap);
+
+  const jeepMarkersRef = useRef(new Map<string, AnimatedJeepMarker>());
+  const getJeepMarkers = () => {
+    if (!jeepMarkersRef.current) {
+      jeepMarkersRef.current = new Map();
+    }
+    return jeepMarkersRef.current;
+  };
+
+  const clusterMarkersRef = useRef<Marker[]>([]);
+  const userMarkerRef = useRef<Marker | null>(null);
+  const destMarkerRef = useRef<Marker | null>(null);
+
+  useEffect(() => {
+    onMapTapRef.current = onMapTap;
+  }, [onMapTap]);
+
+  // 1. Initialize minimalist light MapLibre map once
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      style: ACTIVE_MAP_STYLE,
+      center: [124.243, 8.228],
+      zoom: 13.2,
+      minZoom: 11,
+      maxZoom: 18,
+      maxBounds: [
+        [124.08, 8.08], // Southwest Iligan boundary
+        [124.42, 8.38], // Northeast Iligan boundary
+      ],
+      keyboard: false,
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+    });
+
+    // Silence harmless empty-space sprite IDs referenced by some vector styles
+    map.on("styleimagemissing", (e) => {
+      if (!e.id.trim() && !map.hasImage(e.id)) {
+        map.addImage(e.id, {
+          width: 1,
+          height: 1,
+          data: new Uint8Array(4),
+        });
+      }
+    });
+
+    map.addControl(
+      new maplibregl.NavigationControl({ showCompass: false }),
+      "top-right",
+    );
+
+    map.on("click", () => {
+      onMapTapRef.current();
+    });
+
+    map.on("load", () => {
+      mapReadyRef.current = true;
+
+      // Hide dense building polygon layers for a clean JoyRide-style grey-white canvas
+      for (const layer of map.getStyle().layers) {
+        if (
+          layer.id.toLowerCase().includes("building") ||
+          ("source-layer" in layer &&
+            typeof layer["source-layer"] === "string" &&
+            layer["source-layer"].toLowerCase().includes("building"))
+        ) {
+          map.setLayoutProperty(layer.id, "visibility", "none");
+        }
+      }
+
+      // Active toggled route polylines
+      map.addSource("active-routes-source", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+
+      map.addLayer({
+        id: "active-routes-casing",
+        type: "line",
+        source: "active-routes-source",
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": "#ffffff",
+          "line-width": 7,
+          "line-opacity": 0.9,
+        },
+      });
+
+      map.addLayer({
+        id: "active-routes-line",
+        type: "line",
+        source: "active-routes-source",
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": 4,
+          "line-opacity": 0.95,
+        },
+      });
+
+      // Shortest Path line ("Plan Your Trip" in rgb(0, 191, 255))
+      map.addSource("shortest-path-source", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+
+      map.addLayer({
+        id: "shortest-path-casing",
+        type: "line",
+        source: "shortest-path-source",
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": "#ffffff",
+          "line-width": 7.5,
+          "line-opacity": 0.9,
+        },
+      });
+
+      map.addLayer({
+        id: "shortest-path-line",
+        type: "line",
+        source: "shortest-path-source",
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": "rgb(0, 191, 255)",
+          "line-width": 4.5,
+          "line-dasharray": [2, 1.2],
+        },
+      });
+
+      // Legacy-style orange translucent circle heatmap polygons
+      map.addSource("heatmap-circles-source", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+
+      map.addLayer({
+        id: "heatmap-circles-fill",
+        type: "fill",
+        source: "heatmap-circles-source",
+        paint: {
+          "fill-color": "#f97316",
+          "fill-opacity": [
+            "interpolate",
+            ["linear"],
+            ["get", "intensity"],
+            0,
+            0.22,
+            1,
+            0.55,
+          ],
+        },
+      });
+
+      map.addLayer({
+        id: "heatmap-circles-outline",
+        type: "line",
+        source: "heatmap-circles-source",
+        paint: {
+          "line-color": "#ea580c",
+          "line-width": 1.2,
+          "line-opacity": 0.7,
+        },
+      });
+
+      map.on("click", "heatmap-circles-fill", (ev: MapLayerMouseEvent) => {
+        const feat = ev.features?.[0];
+        if (!feat) return;
+        const count = Number(feat.properties?.unique_commuters ?? 0);
+        const cell = String(feat.properties?.h3_cell ?? "");
+        new maplibregl.Popup({ closeButton: false, offset: 8 })
+          .setLngLat(ev.lngLat)
+          .setHTML(
+            `<div class="text-xs font-bold">${count} unique waiting commuters</div>
+             <div class="text-[11px] text-gray-500">H3 zone ${cell.slice(0, 10)}...</div>`,
+          )
+          .addTo(map);
+      });
+
+      map.on("mouseenter", "heatmap-circles-fill", () => {
+        map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", "heatmap-circles-fill", () => {
+        map.getCanvas().style.cursor = "";
+      });
+    });
+
+    mapRef.current = map;
+
+    return () => {
+      const jeepMarkers = getJeepMarkers();
+      for (const item of jeepMarkers.values()) {
+        item.marker.remove();
+      }
+      jeepMarkers.clear();
+      for (const m of clusterMarkersRef.current) {
+        m.remove();
+      }
+      clusterMarkersRef.current = [];
+      userMarkerRef.current?.remove();
+      destMarkerRef.current?.remove();
+      map.remove();
+      mapRef.current = null;
+      mapReadyRef.current = false;
+    };
+  }, []);
+
+  // 2. Render toggled route polylines
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const apply = () => {
+      const src = map.getSource("active-routes-source") as
+        | GeoJSONSource
+        | undefined;
+      if (!src) return;
+      src.setData({
+        type: "FeatureCollection",
+        features: visibleRoutes.map((r) => ({
+          type: "Feature",
+          properties: {
+            id: r.id,
+            name: r.name,
+            code: r.code,
+            color: r.color_hex || "#3b82f6",
+          },
+          geometry: r.geometry,
+        })),
+      });
+    };
+
+    if (mapReadyRef.current) apply();
+    else map.once("load", apply);
+  }, [visibleRoutes]);
+
+  // 3. Render Shortest Path line
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const apply = () => {
+      const src = map.getSource("shortest-path-source") as
+        | GeoJSONSource
+        | undefined;
+      if (!src) return;
+      src.setData({
+        type: "FeatureCollection",
+        features:
+          shortestPathCoords && shortestPathCoords.length >= 2
+            ? [
+                {
+                  type: "Feature",
+                  properties: { name: "Shortest Path" },
+                  geometry: {
+                    type: "LineString",
+                    coordinates: shortestPathCoords,
+                  },
+                },
+              ]
+            : [],
+      });
+    };
+
+    if (mapReadyRef.current) apply();
+    else map.once("load", apply);
+  }, [shortestPathCoords]);
+
+  // 4. Render Legacy-Style Orange Circle Heatmaps
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const apply = () => {
+      const src = map.getSource("heatmap-circles-source") as
+        | GeoJSONSource
+        | undefined;
+      if (!src) return;
+
+      const features = showHeatmap
+        ? heatmapCells.map((cell) => {
+            // Radius scales smoothly between 75m and 160m based on demand intensity
+            const radiusM = 75 + cell.intensity * 85;
+            return {
+              type: "Feature" as const,
+              properties: {
+                h3_cell: cell.h3_cell,
+                unique_commuters: cell.unique_commuters,
+                intensity: cell.intensity,
+              },
+              geometry: {
+                type: "Polygon" as const,
+                coordinates: [createCirclePolygon(cell.lng, cell.lat, radiusM)],
+              },
+            };
+          })
+        : [];
+
+      src.setData({
+        type: "FeatureCollection",
+        features,
+      });
+    };
+
+    if (mapReadyRef.current) apply();
+    else map.once("load", apply);
+  }, [heatmapCells, showHeatmap]);
+
+  // 5. Render Live Waiting Commuters (Driver mode, using exact legacy 🧍 icon)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    for (const m of clusterMarkersRef.current) {
+      m.remove();
+    }
+    clusterMarkersRef.current = [];
+
+    if (mode !== "driver") return;
+
+    for (const cluster of waitingClusters) {
+      const el = document.createElement("div");
+      el.className = "legacy-commuter-cluster";
+      el.innerHTML =
+        cluster.count > 1
+          ? `<span>🧍</span><span class="legacy-commuter-badge">${cluster.count}</span>`
+          : `<span>🧍</span>`;
+
+      const popup = new maplibregl.Popup({
+        closeButton: false,
+        offset: 14,
+      }).setHTML(
+        `<div class="text-xs font-bold">${cluster.count} waiting ${cluster.count === 1 ? "commuter" : "commuters"}</div>
+         <div class="text-[11px] text-gray-500">Anonymized H3 area</div>`,
+      );
+
+      const marker = new maplibregl.Marker({ element: el, anchor: "center" })
+        .setLngLat([cluster.lng, cluster.lat])
+        .setPopup(popup)
+        .addTo(map);
+
+      clusterMarkersRef.current.push(marker);
+    }
+  }, [mode, waitingClusters]);
+
+  // 6. Render Current Position Marker (exact legacy 🧍 in Commuter mode; jeepney SVG in Driver mode)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    userMarkerRef.current?.remove();
+    userMarkerRef.current = null;
+
+    if (!currentFix) return;
+
+    const el = document.createElement("div");
+    if (mode === "commuter") {
+      el.className = "text-xl font-bold select-none";
+      el.style.filter = "drop-shadow(0 2px 4px rgba(0,0,0,0.45))";
+      el.textContent = "🧍";
+      el.title = currentFix.isSimulatedFix
+        ? "Demo Location (Iligan)"
+        : "Your Location";
+    } else {
+      el.className = "legacy-jeep-marker";
+      el.innerHTML = createLegacyJeepneySvg("#22c55e");
+      el.title = "Your Jeepney";
+    }
+
+    userMarkerRef.current = new maplibregl.Marker({
+      element: el,
+      anchor: "center",
+    })
+      .setLngLat([currentFix.lng, currentFix.lat])
+      .addTo(map);
+  }, [currentFix, mode]);
+
+  // 7. Render Destination Marker (exact legacy 📍 pin)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    destMarkerRef.current?.remove();
+    destMarkerRef.current = null;
+
+    if (!destination) return;
+
+    const el = document.createElement("div");
+    el.className = "text-xl font-bold select-none";
+    el.style.filter = "drop-shadow(0 2px 4px rgba(0,0,0,0.45))";
+    el.textContent = "📍";
+
+    destMarkerRef.current = new maplibregl.Marker({
+      element: el,
+      anchor: "bottom",
+    })
+      .setLngLat(destination)
+      .addTo(map);
+  }, [destination]);
+
+  // 8. Smoothly Animate Live Jeepneys Using Exact Legacy SVG Asset
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const jeepMarkers = getJeepMarkers();
+    const now = performance.now();
+    const activeIds = new Set(jeepneys.map((j) => j.driver_id));
+
+    for (const [driverId, item] of jeepMarkers.entries()) {
+      if (!activeIds.has(driverId)) {
+        item.marker.remove();
+        jeepMarkers.delete(driverId);
+      }
+    }
+
+    for (const j of jeepneys) {
+      const color = routeColorById[j.route_id] || "#22c55e";
+      const existing = jeepMarkers.get(j.driver_id);
+
+      if (!existing) {
+        const el = document.createElement("div");
+        el.className = "legacy-jeep-marker";
+        el.innerHTML = createLegacyJeepneySvg(color);
+
+        const popup = new maplibregl.Popup({
+          closeButton: false,
+          offset: 14,
+        }).setHTML(
+          `<div class="text-xs font-bold">${j.plate_number}</div>
+           <div class="text-[11px] text-gray-500">${Math.round(j.speed_kph)} km/h</div>`,
+        );
+
+        const marker = new maplibregl.Marker({ element: el, anchor: "center" })
+          .setLngLat([j.lng, j.lat])
+          .setPopup(popup)
+          .addTo(map);
+
+        jeepMarkers.set(j.driver_id, {
+          marker,
+          svgPathWrapper: el,
+          fromLat: j.lat,
+          fromLng: j.lng,
+          toLat: j.lat,
+          toLng: j.lng,
+          startTime: now,
+          durationMs: 1800,
+          plate: j.plate_number,
+          speedKph: j.speed_kph,
+          color,
+        });
+      } else {
+        const cur = existing.marker.getLngLat();
+        existing.fromLat = cur.lat;
+        existing.fromLng = cur.lng;
+        existing.toLat = j.lat;
+        existing.toLng = j.lng;
+        existing.startTime = now;
+        existing.durationMs = 1900;
+        if (existing.color !== color) {
+          existing.color = color;
+          existing.svgPathWrapper.innerHTML = createLegacyJeepneySvg(color);
+        }
+        if (Math.round(existing.speedKph) !== Math.round(j.speed_kph)) {
+          existing.speedKph = j.speed_kph;
+          existing.marker.getPopup()?.setHTML(
+            `<div class="text-xs font-bold">${j.plate_number}</div>
+               <div class="text-[11px] text-gray-500">${Math.round(j.speed_kph)} km/h</div>`,
+          );
+        }
+      }
+    }
+
+    let rafId = 0;
+    const animate = (frameTime: number) => {
+      let anyMoving = false;
+      for (const item of jeepMarkers.values()) {
+        const elapsed = frameTime - item.startTime;
+        const rawT =
+          item.durationMs > 0 ? Math.min(1, elapsed / item.durationMs) : 1;
+        const t = 1 - Math.pow(1 - rawT, 3);
+        const lat = item.fromLat + (item.toLat - item.fromLat) * t;
+        const lng = item.fromLng + (item.toLng - item.fromLng) * t;
+        item.marker.setLngLat([lng, lat]);
+        if (rawT < 1) anyMoving = true;
+      }
+      if (anyMoving) {
+        rafId = window.requestAnimationFrame(animate);
+      }
+    };
+
+    if (jeepMarkers.size > 0) {
+      rafId = window.requestAnimationFrame(animate);
+    }
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [jeepneys, routeColorById]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="absolute inset-0 h-full w-full overflow-hidden touch-none select-none"
+    />
+  );
+}
