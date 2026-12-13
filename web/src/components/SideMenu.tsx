@@ -39,6 +39,18 @@ function formatHour(hour: number): string {
   return `${h12}:00 ${period}`;
 }
 
+function getDriverDisplayName(driver: DriverProfile | null): string {
+  if (!driver) return "Partner";
+  const profile = driver as DriverProfile & {
+    username?: string;
+    full_name?: string;
+    name?: string;
+  };
+  return (
+    profile.username || profile.full_name || profile.name || driver.plate_number
+  );
+}
+
 interface SideMenuProps {
   mode: AppMode;
   isOpen: boolean;
@@ -114,6 +126,8 @@ export default function SideMenu({
 
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const skipNextFetchRef = useRef(false);
+
+  const driverDisplayName = getDriverDisplayName(driver);
 
   // Close autocomplete dropdown when clicking outside the search box
   useEffect(() => {
@@ -363,24 +377,32 @@ export default function SideMenu({
 
         {/* Panel Header (Desktop Always / Mobile When Expanded) */}
         <div
-          className={`items-center justify-between px-5 py-3.5 border-b border-slate-100 shrink-0 ${
+          className={`items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-100 shrink-0 ${
             isOpen ? "flex" : "hidden md:flex"
           }`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#00B14F] text-white shadow-sm">
-              <MapPin className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-base font-extrabold tracking-tight text-slate-900 leading-tight">
-                e-JeePS
-              </h1>
-              <p className="text-[11px] font-medium text-slate-500 truncate">
-                {mode === "driver" && driver
-                  ? `Driver · ${driver.plate_number}`
-                  : "Iligan City Live Transit"}
-              </p>
-            </div>
+          <div className="min-w-0">
+            {mode === "driver" ? (
+              <>
+                <h1 className="text-sm font-extrabold tracking-tight text-slate-900 leading-tight truncate">
+                  Driver: {driverDisplayName}
+                </h1>
+                {driver && driverDisplayName !== driver.plate_number && (
+                  <p className="text-[11px] font-medium text-slate-500 truncate">
+                    Plate · {driver.plate_number}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <h1 className="text-base font-extrabold tracking-tight text-slate-900 leading-tight">
+                  Where to?
+                </h1>
+                <p className="text-[11px] font-medium text-slate-500 truncate">
+                  Routes &amp; Trip Planner
+                </p>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
